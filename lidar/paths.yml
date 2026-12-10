@@ -81,7 +81,8 @@ paths:
 
   # Most sites' footprint shapefile follows {site}_footprint.shp
   # (esx, bar, wel); rr and nor predate that convention and keep
-  # their original hand-picked filenames as overrides.
+  # their original hand-picked filenames as overrides. peg and wes
+  # are geopackages, not shapefiles, with upper-case filenames.
   site_footprint:
     template: "{@sites_data_root}/{site}/site_footprint/{site}_footprint.shp"
     overrides:
@@ -89,6 +90,10 @@ paths:
         path: "{@sites_data_root}/{site}/site_footprint/RR_100ac_Mask_27Mar23.shp"
       - when: {site: nor}
         path: "{@sites_data_root}/{site}/site_footprint/NR_200ac_Mask_24Mar23.shp"
+      - when: {site: peg}
+        path: "{@sites_data_root}/{site}/site_footprint/PEG_footprint.gpkg"
+      - when: {site: wes}
+        path: "{@sites_data_root}/{site}/site_footprint/WES_footprint.gpkg"
 
   # ---------------------------------------------------------------------
   # Scratch-tree templates. `site_date_root` is a composition root
@@ -244,7 +249,7 @@ paths:
 # for now (declared, no `values:`) -- a firmer list can be added once
 # convenient.
 parameters:
-  site: [rr, oth, wel, nor, peg, bar, esx]
+  site: [rr, oth, wel, nor, peg, bar, esx, wes]
   date:
   target_epsg:
   csf_threshold:

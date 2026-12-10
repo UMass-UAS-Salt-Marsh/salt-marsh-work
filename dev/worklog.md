@@ -52,6 +52,33 @@ travel with the tile cache instead of living in `E:/uas_scratch`.
   `usgs_mosaic.vrt`/`.yaml` pairs from
   `E:/uas_scratch/lidar/<site>/` afterward.
 
+### Added site_footprint and USGS mosaics for peg and wes
+
+Extended the lidar pipeline to two more sites, `peg` (Peggotty Beach,
+Scituate) and `wes` (Westport).
+
+- `lidar/paths.yml`: added `wes` to the `site` parameter enum (`peg`
+  was already present from the hydrology side).
+- `lidar/paths.yml`: added `site_footprint` overrides for `peg` and
+  `wes`, pointing at `PEG_footprint.gpkg` / `WES_footprint.gpkg`
+  under each site's standard `site_footprint/` folder — these are
+  geopackages with upper-case filenames, not the `{site}_footprint.shp`
+  most sites follow.
+- Before running, checked the USGS tile index's `AREA_NAME` /
+  `DEM_URL` columns: 5 distinct LiDAR collections exist
+  (`2021_CENTRAL_EASTERN_MA` as `.zip`, `2018_Nantucket` as bare
+  `.tif`, `2015 Massachusetts (QL1)`/`(QL2)` and `2013-2014 Sandy` as
+  `.bz2`), but `download_usgs_tile()` only handles the `.zip` format.
+  Sampled tile-index coverage at both sites' approximate coordinates
+  to confirm `2021_CENTRAL_EASTERN_MA` before running — both sites
+  landed in it, and the actual tile downloads during the run
+  confirmed no other collection was pulled in.
+- Ran `merge_usgs_tiles("peg", overwrite = TRUE)` and
+  `merge_usgs_tiles("wes", overwrite = TRUE)`, downloading 2 new
+  tiles for `peg` and 4 for `wes` into `U:/projects/uas_veg/USGS_LiDAR`,
+  producing `site_mosaics/peg_usgs_mosaics.vrt` and
+  `site_mosaics/wes_usgs_mosaics.vrt`.
+
 ## 2026-11-10 — branch main
 
 ### Ran esx ground-source comparison report and 02_veg_heights.R;
