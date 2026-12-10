@@ -17,6 +17,41 @@ history; consult the archive only if the answer isn't here.
 
 ---
 
+## 2026-12-10 — branch main
+
+### Moved USGS LiDAR tile cache off Brad's scratch dir; relocated
+per-site mosaics alongside it
+
+The USGS LiDAR tile cache moved from `U:/scratch/bcompton/LiDAR` to
+`U:/projects/uas_veg/USGS_LiDAR` (same internal layout — `be_*.tif`
+tiles, `be_19TDG412612/` subfolder, `usgs_lidar_index/` shapefile —
+confirmed by listing both before editing). Took the opportunity to
+also move the per-site USGS mosaic `.vrt`s out of scratch so they
+travel with the tile cache instead of living in `E:/uas_scratch`.
+
+- `lidar/paths.yml`: `usgs_root` and `usgs_tile_index` repointed to
+  the new `U:/projects/uas_veg/USGS_LiDAR` location.
+- `lidar/paths.yml`: `usgs_mosaic_vrt` template changed from
+  `{@scratch_root}/{site}/usgs_mosaic.vrt` to
+  `{@usgs_root}/site_mosaics/{site}_usgs_mosaics.vrt` — flat
+  directory (no per-site subfolder) since the mosaic filename itself
+  now carries the site code, to avoid a collision with the flat
+  `be_*.tif` listing it sits next to.
+- `lidar/readme.md`: updated the two illustrative `X:\scratch\bcompton\LiDAR\...`
+  paths (tile location, ArcGIS project) to the new `U:\projects\uas_veg\USGS_LiDAR\...`
+  location.
+- Created `U:/projects/uas_veg/USGS_LiDAR/site_mosaics/readme.md`
+  (outside the repo, alongside the tile cache) explaining the
+  directory's purpose, noting `.vrt`s break if moved/renamed without
+  regeneration, and recording creation date/author.
+- Regenerated mosaics via `merge_usgs_tiles(site, overwrite = TRUE)`
+  for the three sites that already had one (`esx`, `rr`, `wel`,
+  found by locating `usgs_mosaic*.vrt` under the old scratch tree) —
+  all source tiles were already cached, so this just rebuilt the
+  `.vrt` pointers at the new path. Deleted the stale
+  `usgs_mosaic.vrt`/`.yaml` pairs from
+  `E:/uas_scratch/lidar/<site>/` afterward.
+
 ## 2026-11-10 — branch main
 
 ### Ran esx ground-source comparison report and 02_veg_heights.R;

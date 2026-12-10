@@ -417,10 +417,10 @@ High summer:
     X:\legacy\gdrive\saltmarsh_UAS\UAS Data Collection\Red River\Orthos and DEMs 2022\10Aug2022\Low\10Aug22_RR_Low_Mavic_DEM.tif
 
 #### [USGS LiDAR](https://www.mass.gov/info-details/usgs-data-lidar-terrain-data#technical-details-of-the-new-usgs-3dep-central-eastern-massachusetts-lidar-) for tile 19TDG412612:
-File is here: X:\scratch\bcompton\LiDAR\be_19TDG412612\be_19TDG412612.tif
+File is here: U:\projects\uas_veg\USGS_LiDAR\be_19TDG412612\be_19TDG412612.tif
 [File URL](https://s3.us-east-1.amazonaws.com/download.massgis.digital.mass.gov/lidar/2021_LIDAR/be_rasters/be_19TDG412612.zip)
 USGS LiDAR is from 2021. Bad for our use, but good for the comparison.   
-There's also an ArcGIS project: X:\scratch\bcompton\LiDAR\Red_River_LiDAR.aprx
+There's also an ArcGIS project: U:\projects\uas_veg\USGS_LiDAR\Red_River_LiDAR.aprx
 
 
 

@@ -21,7 +21,7 @@ paths:
   reports_root:      "../lidar_reports"
   legacy_data_root:  "U:/legacy/gdrive"
   sites_data_root:   "U:/projects/uas_veg/sites"
-  usgs_root:      "U:/scratch/bcompton/LiDAR"  # usgs lidar tiles (via massgis)
+  usgs_root:      "U:/projects/uas_veg/USGS_LiDAR"  # usgs lidar tiles (via massgis)
 
   # ---------------------------------------------------------------------
   # Constants
@@ -34,7 +34,7 @@ paths:
       - when: {site: esx}
         path: "U:/projects/uas_veg/sites/esx/field/results/plots.gpkg"
 
-  usgs_tile_index: 'U:\scratch\bcompton\LiDAR\usgs_lidar_index\LIDARINDEX_POLY_CURRENT_BEST.shp'
+  usgs_tile_index: 'U:\projects\uas_veg\USGS_LiDAR\usgs_lidar_index\LIDARINDEX_POLY_CURRENT_BEST.shp'
   # Per-site/flight run parameters recorded by the tuning drivers and
   # consumed by the production drivers -- see get_run_config(). Human-
   # written, not templated, so this is a plain path, not a template.
@@ -99,8 +99,11 @@ paths:
   site_date_root:
     template: "{@scratch_root}/{site}/{date}"
     type: dir
+  # Lives alongside the USGS tiles themselves (under usgs_root), not
+  # in scratch, so it travels with the tile cache. `site_mosaics/`
+  # keeps the per-site mosaics out of the flat be_*.tif tile listing.
   usgs_mosaic_vrt:
-    template: "{@scratch_root}/{site}/usgs_mosaic.vrt"
+    template: "{@usgs_root}/site_mosaics/{site}_usgs_mosaics.vrt"
     type: file
   # Flight-agnostic -- the reprojected USGS mosaic used as ground
   # unmodified (ground_reference.method == "usgs"), so this is filed
