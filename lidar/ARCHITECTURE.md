@@ -22,10 +22,8 @@ other lidar docs stick to their own lane:
   pipeline stage.
 - [`dev/workplan.md`](../dev/workplan.md) — the currently active,
   still-open work items.
-- [`dev/worklog.md`](../dev/worklog.md) /
-  [`dev/worklog-archive.md`](../dev/worklog-archive.md) — dated
-  history of what was done and why, including findings and bugs
-  fixed along the way.
+- [`dev/worklog.md`](../dev/worklog.md) — dated history of what was
+  done and why, including findings and bugs fixed along the way.
 
 ## Conceptual overview
 
