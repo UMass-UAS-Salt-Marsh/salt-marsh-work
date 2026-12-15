@@ -1,14 +1,24 @@
-# Work plan — hydrology analysis, 5 sites
+# Work plan — hydrology analysis, now 6 sites
 
-Working on branch `five-site-hydrology` (created 2026-12-15).
+Working on branch `five-site-hydrology` (created 2026-12-15; branch
+name predates the 6-site update below, not renamed mid-plan).
 
 ## Goal
 
 Run the hydrology analysis (logger recalibration quantification +
-inundation metrics + elevation regressions) on all five sites: OTH,
-PEG, WEL, RED, WES. Extend the inundation-metrics regressions to
+inundation metrics + elevation regressions) on all six sites: OTH,
+PEG, WEL, RED, WES, ESS. Extend the inundation-metrics regressions to
 include DEM fill height (from `fill_sinks()`) as a second predictor
 alongside elevation, as an indicator of surface ponding potential.
+
+**Update (2026-12-15, site list change)**: ESS is now in the standard
+site set and OTH is being deprioritized going forward -- but since
+OTH is already migrated and working, keep running it for now rather
+than tearing it back out. So the working site list for this plan is
+all 6: RED, OTH, WES, WEL, PEG, ESS -- ESS is new and not migrated
+yet (see migration status below), so it's currently a no-op in every
+loop that discovers sites from the NAS, same as RED/WES were earlier
+today before their data landed.
 
 ## Progress so far (2026-12-15)
 
@@ -156,18 +166,31 @@ running the real production driver:
   today (deployment file missing the `wel_` prefix); fixed by the
   user and reverified.
 
-Still blocked:
-
-- **RED** — no `water_logger` data on the NAS yet.
-- **WES** — no `water_logger` data on the NAS yet.
-- **WEL**'s second deployment (field data from Nov 2025, folder
-  `sites/wel/water_logger/2025/`) exists on the NAS but hasn't been
-  migrated to a `YYYY_MM_DD` deployment folder / `deployments.*`
-  naming convention yet — not discovered by
-  `list_deployment_dates()` at all yet.
-
 `inundation_metrics/Data/four_sites.Rds` has been regenerated and
 committed to reflect this (160 rows: OTH 41, WEL 41, PEG 78).
+
+**Update (2026-12-15, later -- RED migrated, WES partially, ESS not
+started)**: checked the NAS again later in the day, since the user
+said RED and WES should both be migrated now:
+
+- **RED (`rr`)** — genuinely migrated: `water_logger/2022_09_15/` has
+  `calibrated/`, `uncalibrated/`, and `rr_2022_09_15_deployments.csv`,
+  matching the canonical layout exactly. Not yet run through the
+  pipeline end-to-end (that's next, alongside Phase 2).
+- **WES** — a deployment's worth of data exists at
+  `water_logger/2025/` (with its own `calibrated/`, `uncalibrated/`,
+  and `wes_2025_10_21_deployments.csv` inside), but the *folder* is
+  named `2025`, not `2025_10_21` -- `list_deployment_dates()` only
+  matches `YYYY_MM_DD` folder names, so this deployment won't be
+  auto-discovered until the user renames that one folder. Same class
+  of mid-migration fix as OTH/WEL had earlier today -- flagging it,
+  not fixing it (that's NAS reorganization, the user's side of this
+  plan).
+- **ESS** — `water_logger/` exists but is completely empty. Not
+  started.
+
+Still blocked: **WES** (pending the folder rename above) and **ESS**
+(not started).
 
 ## Context / decisions already made with the user (2026-12-14)
 
@@ -193,10 +216,35 @@ committed to reflect this (160 rows: OTH 41, WEL 41, PEG 78).
   other four sites is deferred to a follow-on (tracked in
   `dev/backlog.md` once this plan closes), not blocking this round.
 - **Logger recalibration**: quantify only for now. Run it across all
-  five sites and report the per-logger offset/SD, but do **not** wire
+  sites and report the per-logger offset/SD, but do **not** wire
   recalibrated elevations into the inundation-metrics regression yet
   — whether/how to apply any correction is a separate decision made
   after seeing the numbers.
+
+**Decisions (2026-12-15, later -- output location and per-deployment
+independence, revisiting Phase 1)**:
+
+- **Recalibration outputs live per-deployment, on the NAS, near the
+  source data** — not combined across deployments, and not committed
+  into the repo. `recalibration_summary.csv` (and anything similar
+  added later) belongs at
+  `{water_logger_root}/{date_deployed}/analysis/`, a sibling
+  directory to that deployment's existing `calibrated/` and
+  `uncalibrated/` — fully self-contained per deployment, no filename
+  collisions, no `site`/`deployment_date` tagging needed since the
+  path itself scopes it. This needs a new `analysis_dir` template in
+  `inundation_metrics/paths.yml` (`{@deployment_dir}/analysis`).
+  **Supersedes** what Phase 1 actually did below (wrote one combined
+  `logger_recalibration/Data/recalibration_summary.csv` into the
+  repo, stacking every site/deployment into one file) — that needs
+  reworking; see the new Phase 1 follow-up task.
+- **Inundation metrics (Phase 0/2) stays as originally decided —
+  unreversed**: a site's multiple deployments still stack into one
+  combined table per site (tagged by `deployment_date`), one shared
+  path per site. The "independent deployments" discussion was about
+  recalibration's output location specifically, not about reopening
+  Phase 0's stacking decision. Phase 0 and Phase 2 need no changes
+  from this.
 
 ## Phase 0 — Path infrastructure for hydrology data
 
@@ -308,20 +356,47 @@ duplicates the same pattern.
   No elevation adjustment applied -- quantify only, per the
   2026-12-14 decision above.
 
-## Phase 2 — Inundation metrics, 5 sites
+- [ ] **Follow-up (2026-12-15, supersedes the item above's output
+  location)**: rework where the summary lands, per the new decision
+  recorded above -- per-deployment, on the NAS, not combined in the
+  repo:
+  - Add an `analysis_dir` template to `inundation_metrics/paths.yml`
+    (`{@deployment_dir}/analysis`), a sibling of `calibrated_dir`/
+    `uncalibrated_dir`.
+  - Change `01_quantify_recalibration.R` to write each
+    site/deployment's `spatial` result to its own
+    `recalibration_summary.csv` under that deployment's
+    `analysis_dir`, instead of rbinding everything into one table.
+  - Decide how the cross-site "for review" view still gets produced
+    now that there's no single combined file to read -- e.g. the
+    driver prints/returns an in-memory combined view without writing
+    it anywhere, or it's left as an ad hoc read of the per-deployment
+    files when wanted. Not decided yet.
+  - Remove the now-superseded `logger_recalibration/Data/
+    recalibration_summary.csv` committed to the repo (and the
+    `logger_recalibration/Data/` directory it lives in, if nothing
+    else ends up there) once the per-deployment version replaces it.
+  - Also run RED's `2022_09_15` deployment through this once reworked
+    -- it's migrated now (see migration status above) but hasn't been
+    run through recalibration yet.
+
+## Phase 2 — Inundation metrics, 6 sites
 
 - [ ] Extend `01_calculate_metrics_and_combine.R`'s site loop to
-  include PEG (blocked on Phase 0 data landing) alongside RED, OTH,
-  WES, WEL.
-- [ ] Rename the output — `four_sites.Rds` is wrong once PEG is
-  included. **Decision point**: proposing `five_sites.Rds`, or a
-  name that doesn't bake in a site count (e.g.
-  `sites_combined.Rds`) so it doesn't need renaming again later. Say
-  which you'd prefer; defaulting to the count-free name unless you
+  include ESS alongside RED, OTH, WES, WEL, PEG (ESS blocked until
+  its NAS migration starts; WES blocked until its one deployment
+  folder is renamed to convention -- see migration status above). PEG
+  is already in the loop (Phase 0 covered it); RED now has migrated
+  data (`2022_09_15`) but hasn't been run through this driver yet.
+- [ ] Rename the output — `four_sites.Rds` is wrong now that it's not
+  four sites. **Decision point**: proposing a name that doesn't bake
+  in a site count (e.g. `sites_combined.Rds`), so it doesn't need
+  renaming again as sites get added or dropped (already happened once
+  today, with OTH/ESS). Defaulting to the count-free name unless you
   object.
 - [ ] Update `02_hydrology_regression_and_plots.Rmd` to read the
-  renamed file and confirm all 5 sites flow through the existing
-  plots unchanged.
+  renamed file and confirm every available site flows through the
+  existing plots unchanged.
 
 ## Phase 3 — Fill-height predictor plumbing (RED only, this round)
 
