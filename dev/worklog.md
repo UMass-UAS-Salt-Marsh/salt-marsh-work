@@ -18,6 +18,58 @@ reading it in full.
 
 ## 2026-12-15 — branch five-site-hydrology
 
+### Data migration status check (OTH, WEL filename fixes verified end to end)
+
+Checked which sites/deployments the Phase 0 pipeline can fully ingest
+from the canonical NAS layout as of today, after the user's manual
+filename fixes on the NAS. Ran the real production driver
+(`inundation_metrics/01_calculate_metrics_and_combine.R`) end to end
+for all 5 sites.
+
+Clean (no skipped loggers, no skipped deployments):
+
+- **OTH**, deployment `2022_07_07` — 41/41 loggers. User renamed the
+  deployment file to `oth_2022_07_07_deployments.csv` (was missing the
+  `oth_` prefix) and re-saved logger `21384635`'s calibrated file as a
+  clean single-sheet `21384635_cal.xlsx` (the original
+  `21384635_cal.csv.xlsx` had a stray second sheet and a header that
+  didn't match its own embedded serial number). Both fixes confirmed
+  directly against the pipeline before and after.
+- **WEL**, deployment `2022_10_19` — 41/41 loggers. User renamed the
+  deployment file to `wel_2022_10_19_deployments.csv` (was
+  `2022_10_19_deployments.csv`, missing the `wel_` prefix).
+- **PEG**, deployment `2023_08_03` — 40/40 loggers (already verified
+  in the Phase 0 session).
+
+Clean but with pre-existing, non-path data gaps (not a migration
+issue):
+
+- **PEG**, deployment `2025_10_28` — 38/41 loggers; 3 loggers
+  (`21078982`, `21410928`, `21440242`) skipped for a genuinely blank
+  "Time Deployed"/"Time Pulled" cell in the deployment sheet (already
+  diagnosed and handled gracefully in Phase 0).
+
+Not yet migrated to the canonical layout (site-level skip, pipeline
+doesn't crash):
+
+- **RED** — no `water_logger` data on the NAS yet.
+- **WES** — no `water_logger` data on the NAS yet.
+- **WEL**, 2025 deployment — data exists on the NAS
+  (`sites/wel/water_logger/2025/Array/...`, `WEL_05Nov2025_*.csv`,
+  etc.) but not under a `YYYY_MM_DD` deployment folder or the
+  `<site>_<date>_deployments.*` naming convention yet, so
+  `list_deployment_dates("wel")` doesn't discover it as a deployment
+  at all. Needs the same migration treatment as the others before the
+  pipeline will see it.
+
+Re-ran the full driver once more at the end to produce a fresh
+`inundation_metrics/Data/four_sites.Rds` (160 rows: OTH 41, WEL 41,
+PEG 78 across its two deployments) and committed it, since it now
+reflects genuinely migrated data rather than being a stale
+leftover — earlier in the session, verification runs against
+not-yet-complete migrations were deliberately reverted with `git
+restore` instead.
+
 ### Canonical northing/easting naming: singular, per user preference
 
 User asked whether singular (`Northing`/`Easting`) or plural
