@@ -18,6 +18,45 @@ reading it in full.
 
 ## 2026-12-15 — branch five-site-hydrology
 
+### Site list updated (ESS added, OTH deprioritized); RED/WES migration re-checked; recalibration output-location decision
+
+User moved ESS into the standard site set and is deprioritizing OTH
+going forward (kept running for now since it's already migrated) --
+`dev/workplan.md`'s goal/title updated from "5 sites" to "6 sites"
+(RED, OTH, WES, WEL, PEG, ESS).
+
+Re-checked the NAS for RED and WES, since the user said both should
+be migrated now (earlier today's check had found neither):
+
+- **RED (`rr`)** — genuinely migrated: `water_logger/2022_09_15/` has
+  `calibrated/`, `uncalibrated/`, and `rr_2022_09_15_deployments.csv`,
+  matching the canonical layout exactly. Not yet run through either
+  pipeline end-to-end.
+- **WES** — a deployment's worth of data exists at
+  `water_logger/2025/` (with its own `calibrated/`, `uncalibrated/`,
+  and `wes_2025_10_21_deployments.csv` inside), but the *folder* is
+  named `2025`, not `2025_10_21` — `list_deployment_dates()` only
+  matches `YYYY_MM_DD` folder names, so this won't be auto-discovered
+  until the user renames that one folder. Same class of mid-migration
+  fix as OTH/WEL had earlier today.
+- **ESS** — `water_logger/` exists but is completely empty.
+
+Discussed where Phase 1's recalibration output should live, since it
+was writing one combined `logger_recalibration/Data/
+recalibration_summary.csv` into the repo. Landed on: per-deployment,
+on the NAS, near the source data --
+`{water_logger_root}/{date_deployed}/analysis/`, a sibling of
+`calibrated/`/`uncalibrated/` — not combined across deployments, not
+committed to the repo. Needs a new `analysis_dir` pathtools template
+and a rework of `01_quantify_recalibration.R`; tracked as a follow-up
+task in `dev/workplan.md`'s Phase 1, not yet implemented.
+
+Separately confirmed the inundation-metrics pipeline (Phase 0/2) is
+*not* affected by this — it keeps stacking a site's deployments into
+one combined table per site, as originally decided; the "independent
+deployments" discussion was specifically about recalibration's output
+location.
+
 ### Phase 1 — logger recalibration generalized and run (OTH, WEL, PEG)
 
 Generalized `logger_recalibration/recalibration_report.Rmd` (the
