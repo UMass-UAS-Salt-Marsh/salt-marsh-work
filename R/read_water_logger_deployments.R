@@ -2,16 +2,21 @@
 
 #' Read table of water logger deployments
 #'
-#' @param deployment_file path to file with water logger deployment information
-#' 
-#' @returns reformatted water logger deployment table 
+#' @param deployment_file path to file with water logger deployment
+#'    information. Either a `.csv` or a `.xlsx` file.
+#'
+#' @returns reformatted water logger deployment table
 #' @export
 #'
 #' @examples
 read_water_logger_deployments <- function(deployment_file){
-   
+
    # Read deployment data  (AKA elevation data "elev")
-   deployments <- read_csv(deployment_file, show_col_types = FALSE)
+   if (grepl("\\.xlsx?$", deployment_file, ignore.case = TRUE)) {
+      deployments <- readxl::read_excel(deployment_file)
+   } else {
+      deployments <- read_csv(deployment_file, show_col_types = FALSE)
+   }
    if("Serial #" %in% names(deployments))
       deployments <- rename(deployments, Serial = `Serial #`)
    names(deployments) <- gsub("[[:blank:]]", "_", names(deployments)) |>
@@ -29,32 +34,48 @@ read_water_logger_deployments <- function(deployment_file){
    }
    
    deployments <- filter(deployments, !is.na(serial), !is.na(elevation))
-   
+
    # Reformat deployment date time info
    date_cols <-  c("date_deployed", "date_pulled")
    for (col in date_cols) {
-      
+
       dates <- deployments[[col]]
-      
+
+      # xlsx files (read via readxl) deliver date cells as POSIXct
+      # already, rather than the varying text formats below.
+      if (inherits(dates, "POSIXct")) {
+         dates <- as.Date(dates)
+      }
+
       # eg: "21Jul2022"  see WES/15Aug2022_WES_ArrayDataSheet.csv
-      if (!is.Date(dates) &&
+      if (!lubridate::is.Date(dates) &&
           grepl("^[[:digit:]]+[[:alpha:]]+[[:digit:]]+$", dates[1])) {
          dates <- lubridate::dmy(dates)
       }
-      
+
       # month/day/year   e.g. 9/15/2022  used in most files
-      if (!is.Date(dates) &&
+      if (!lubridate::is.Date(dates) &&
           grepl("^[[:digit:]]+/[[:digit:]]+/[[:digit:]]+$", dates[1])) {
          dates <- lubridate::mdy(dates)
       }
-      
+
       if (!lubridate::is.Date(dates)) {
          stop("Dates not processed correctly from ", deployment_file, " : ", col)
       }
       deployments[[col]] <- dates
    }
-   
-   
+
+   # xlsx time-of-day cells come back as POSIXct anchored to the Excel
+   # epoch (1899-12-31); reduce them to an "HH:MM:SS" string so they
+   # combine with date_cols below the same way text times from csv
+   # files do.
+   time_cols <- c("time_deployed", "time_pulled")
+   for (col in time_cols) {
+      if (inherits(deployments[[col]], "POSIXct")) {
+         deployments[[col]] <- format(deployments[[col]], "%H:%M:%S")
+      }
+   }
+
    deployments$date_time_deployed <-
       paste(deployments$date_deployed, deployments$time_deployed, sep = " ") |>
       lubridate::ymd_hms()

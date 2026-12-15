@@ -4,11 +4,25 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository nature
 
-Exploratory R code for the Saltmarsh project. **Not an R package** — there is no `DESCRIPTION`, `NAMESPACE`, or `tests/` directory, and nothing is installed. Code is intended to migrate into a formal package once it matures (per `README.md`), so when adding functions try to keep them package-compatible (roxygen docs, no side effects at source time, no hardcoded absolute paths inside function bodies).
+Exploratory R code for the Saltmarsh project. **Not an R package** — there is no `DESCRIPTION` or `NAMESPACE`, and nothing is installed. Code is intended to migrate into a formal package once it matures (per `README.md`), so when adding functions try to keep them package-compatible (roxygen docs, no side effects at source time, no hardcoded absolute paths inside function bodies).
+
+## Testing
+
+A `tests/testthat/` directory exists even though this isn't a package.
+Run the suite with `testthat::test_dir("tests/testthat")` from the
+project root — `tests/testthat/helper-source.R` sources every
+function in `R/` first (via `here::here("R")`, since testthat runs
+helpers with the working directory set to `tests/testthat/`, not the
+project root).
+
+Existing functions aren't backfilled with tests wholesale. Add or
+update a test when you add or change the function it covers; test
+file names mirror the `R/` convention (`R/foo.R` → `tests/testthat/
+test-foo.R`).
 
 ## How code is loaded and run
 
-There is no build, install, lint, or test command. Function files in `R/` are sourced ad-hoc by workflow scripts using:
+There is no build or install command; see "Testing" above for the test command. Function files in `R/` are sourced ad-hoc by workflow scripts using:
 
 ```r
 a <- lapply(list.files("R/", pattern = "\\.[Rr]$", full.names = TRUE), source)
