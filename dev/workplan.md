@@ -1,5 +1,7 @@
 # Work plan — hydrology analysis, 5 sites
 
+Working on branch `five-site-hydrology` (created 2026-12-15).
+
 ## Goal
 
 Run the hydrology analysis (logger recalibration quantification +
@@ -7,6 +9,56 @@ inundation metrics + elevation regressions) on all five sites: OTH,
 PEG, WEL, RED, WES. Extend the inundation-metrics regressions to
 include DEM fill height (from `fill_sinks()`) as a second predictor
 alongside elevation, as an indicator of surface ponding potential.
+
+## Progress so far (2026-12-15)
+
+Done, committed on `five-site-hydrology`:
+
+- **Testing infrastructure added** (not part of the original plan,
+  but set up along the way): `tests/testthat/`, run via
+  `testthat::test_dir("tests/testthat")` or `devtools::test()`. See
+  `CLAUDE.md`'s "Testing" section for the policy (add/update tests as
+  code changes, no wholesale backfill).
+- **Repo converted to an informal package**: `DESCRIPTION` +
+  `NAMESPACE` (hand-written, not roxygen-generated) +
+  `.Rbuildignore` added so `devtools::load_all()` /
+  `devtools::test()` work against `R/`. Workflow directories stay
+  excluded via `.Rbuildignore` and keep running exactly as before.
+  `pathtools` and `VulnToolkit` got installed to
+  `U:/system/R_library/4.5` as part of getting this working (were
+  missing). See `README.md`'s new "In transition..." note.
+- **`read_water_logger_deployments()` now accepts `.xlsx`** as well
+  as `.csv` (`R/read_water_logger_deployments.R`), with a test. This
+  is prerequisite work for Phase 0 below, since the data-layout
+  convention decided on (next section) allows deployment info as
+  either format.
+- Fixed a latent bug found along the way: two unqualified `is.Date()`
+  calls in `read_water_logger_deployments()` that only worked because
+  another loaded package happened to attach `lubridate` as a side
+  effect.
+
+Not started yet: everything else below (Phase 0's `paths.yml`
+scaffolding is next).
+
+## Data-layout convention (decided 2026-12-15, supersedes the stalled
+migration doc)
+
+Per-site NAS layout is `U:/projects/uas_veg/sites/<site>/water_logger/
+<date_deployed>/{uncalibrated,calibrated}/`, where `<date_deployed>` is
+`YYYY_MM_DD` (not a date range, as the old stalled-migration doc had
+it). Within `calibrated/`:
+
+- Raw/calibrated logger files keep whatever name and format the
+  logger software delivered them in — no enforced renaming. Code
+  should glob/pattern-match within the folder rather than assume an
+  exact filename (this is already how `calculate_inundation_metrics()`
+  finds calibrated files today).
+- `<site>_<date_deployed>_deployment_info.csv` **or** `.xlsx` is the
+  one exactly-named file per deployment (hence the xlsx-reading work
+  above).
+
+The user is moving files into this layout manually, independently of
+this repo/plan; see "Context" below for how that gates each site.
 
 ## Context / decisions already made with the user (2026-12-14)
 
@@ -49,19 +101,26 @@ duplicates the same pattern.
 - [ ] Add `inundation_metrics/paths.yml`, a `pathtools` path scheme
   mirroring `lidar/paths.yml`'s structure (roots block + templates),
   reusing the existing `sites_data_root: "U:/projects/uas_veg/sites"`
-  root. Templates needed:
-  - `water_logger_dir` → `{@sites_data_root}/{site}/water_logger`
-    (the "Calibrated Data" subfolder resolved underneath it)
-  - `deployment_file` → per-site override list, since filenames vary
-    (`15Sep2022_RED_Deployments.csv`, `OTH_LoggerArray_Pull.csv`,
-    etc.) — same override pattern as `lidar/paths.yml`'s `raw_lidar`
-    block. Overrides get added/corrected as each site's migration
-    lands and the real on-NAS filenames are known.
-  - **Decision point**: separate `inundation_metrics/paths.yml` vs.
-    folding into `lidar/paths.yml` since the `sites_data_root` root
-    overlaps — proposing separate files (topics are organizationally
-    distinct per `CLAUDE.md`), loaded independently per pipeline.
-    Flag if you'd rather share one scheme.
+  root. Templates needed, matching the data-layout convention decided
+  above:
+  - `calibrated_dir` → `{@sites_data_root}/{site}/water_logger/
+    {date_deployed}/calibrated` (files inside keep their native
+    name/format — glob within this folder, don't template individual
+    filenames)
+  - `deployment_info` → `{@sites_data_root}/{site}/water_logger/
+    {date_deployed}/calibrated/{site}_{date_deployed}_deployment_info.{ext}`
+    where `ext` is `csv` or `xlsx` — needs whatever `pathtools`'
+    mechanism is for trying alternate extensions (check its docs/
+    other usages), or a small wrapper that tries both.
+  - Still open: what `date_deployed` value to pass for each site
+    until files actually land — this template can't be exercised for
+    real until at least one site's migration completes.
+  - **Decision point** (unresolved): separate
+    `inundation_metrics/paths.yml` vs. folding into `lidar/paths.yml`
+    since the `sites_data_root` root overlaps — proposing separate
+    files (topics are organizationally distinct per `CLAUDE.md`),
+    loaded independently per pipeline. Flag if you'd rather share one
+    scheme.
 - [ ] Update `01_calculate_metrics_and_combine.R` and
   `logger_recalibration/recalibrate_sites.R`/`recalibration_report.Rmd`
   to resolve `calibrated_dir` / `deployment_file` via
