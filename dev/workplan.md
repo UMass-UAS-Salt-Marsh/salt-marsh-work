@@ -141,15 +141,33 @@ it). Within `calibrated/`:
 The user is moving files into this layout manually, independently of
 this repo/plan; see "Context" below for how that gates each site.
 
-**Update (2026-12-15)**: PEG's water-logger data has landed on the NAS
-in full canonical layout
-(`U:/projects/uas_veg/sites/peg/water_logger/2023_08_03/` and
-`.../2025_10_28/`) and both deployments now process successfully
-end-to-end. OTH has a `2022_07_07` folder too, but it's mid-migration
-— the deployment file inside hasn't been renamed to the
-`oth_2022_07_07_deployments.{csv,xlsx}` convention yet, so it's
-currently skipped with a message rather than erroring. RED/WES/WEL
-remain empty placeholders, still fully blocked.
+**Update (2026-12-15, data migration status check)**: three sites now
+ingest cleanly end-to-end via the canonical NAS layout, verified by
+running the real production driver:
+
+- **PEG** — `2023_08_03` (40/40 loggers) and `2025_10_28` (38/41; 3
+  loggers cleanly skipped for a genuinely blank deployed/pulled time
+  in the deployment sheet, not a path issue).
+- **OTH** — `2022_07_07` (41/41 loggers). Was mid-migration earlier
+  today (deployment file not yet renamed to convention, one logger's
+  calibrated file had a stray second sheet with a mismatched header);
+  both fixed by the user and reverified.
+- **WEL** — `2022_10_19` (41/41 loggers). Was mid-migration earlier
+  today (deployment file missing the `wel_` prefix); fixed by the
+  user and reverified.
+
+Still blocked:
+
+- **RED** — no `water_logger` data on the NAS yet.
+- **WES** — no `water_logger` data on the NAS yet.
+- **WEL**'s second deployment (field data from Nov 2025, folder
+  `sites/wel/water_logger/2025/`) exists on the NAS but hasn't been
+  migrated to a `YYYY_MM_DD` deployment folder / `deployments.*`
+  naming convention yet — not discovered by
+  `list_deployment_dates()` at all yet.
+
+`inundation_metrics/Data/four_sites.Rds` has been regenerated and
+committed to reflect this (160 rows: OTH 41, WEL 41, PEG 78).
 
 ## Context / decisions already made with the user (2026-12-14)
 
