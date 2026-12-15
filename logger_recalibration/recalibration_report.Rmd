@@ -3,7 +3,8 @@ title: "Water Logger Secondary Calibration"
 output: html_document
 date: "2025-09-12"
 params:
-   site: "RED"
+   site: "wel"
+   date_deployed: "2022_10_19"
 ---
 
 
@@ -17,7 +18,6 @@ library(tidyverse)
 library(readr)
 library(readxl)
 library(VulnToolkit)
-library(mblm)
 library(purrr)
 library(pracma) # This is used to find peaks accurately
 library(ggplot2) # This is to plot data
@@ -28,7 +28,7 @@ library(sf)
 root.dir <- here::here()
 knitr::opts_knit$set(root.dir = root.dir)
 
-# Convert params list to objects 
+# Convert params list to objects
 for(n in names(params))
    assign(n, params[[n]])
 
@@ -38,42 +38,33 @@ for(n in names(params))
 
 
 # Source all R files in /R
-a <- list.files("R/", pattern = "\\.[Rr]$", full.names = TRUE) |> 
+a <- list.files("R/", pattern = "\\.[Rr]$", full.names = TRUE) |>
    lapply(source)
 
-
+pathtools::set_path_scheme("inundation_metrics/paths.yml")
 
 sites <- readr::read_tsv("inundation_metrics/Data/sites.txt", show_col_types = FALSE) |>
    select(site, site_name)
 
-sites$site <- toupper(sites$site)
-sites$site[sites$site == "RR"] <- "RED"
-
-selected_sites <- c("RED", "OTH", "WES", "WEL") 
-sites <- sites[match(selected_sites, sites$site), ]
-sites$deployment_file_name <- c("15Sep2022_RED_Deployments.csv",
-                                "OTH_LoggerArray_Pull.csv",
-                                "15Aug2022_WES_ArrayDataSheet.csv",
-                                "19Oct2022_WEL_Array_withFloodingMetrics.csv")
-
-stopifnot(is.character(site), length(site)  == 1)
-site <- toupper(site)
-
-
+# `site` is the lidar-style lowercase code (matching paths.yml and the
+# sites_data_root layout, e.g. "wel", "rr"); `display_site` is the
+# uppercase hydrology code used historically in this report's text.
+stopifnot(is.character(site), length(site) == 1)
+site <- tolower(site)
 stopifnot(site %in% sites$site)
 
-i <- which(sites$site == site)
-site_name <- sites$site_name[i]
+display_site <- toupper(site)
+if (display_site == "RR") display_site <- "RED"
+
+site_name <- sites$site_name[sites$site == site]
 min_depth <- 0.1
 ```
 
 
 ```{r process data, include=FALSE}
-site <- sites$site[i]
-
-site_data_dir <- file.path("inundation_metrics/Data/", site)
-calibrated_dir <- file.path(site_data_dir, "Calibrated Data")
-deployment_file <- file.path(site_data_dir, sites$deployment_file_name[i])
+calibrated_dir <- pathtools::get_path("calibrated_dir", site = site,
+                                      date_deployed = date_deployed)
+deployment_file <- resolve_deployment_file(site, date_deployed)
 
 deployments <- read_water_logger_deployments(deployment_file)
 
@@ -153,8 +144,11 @@ at the identified common high tides.
 ---------------
    
 ```{r high tides all loggers, echo = FALSE, out.width = "100%", fig.height=7}
-   # This plots all files projected against common high tide times (2 day time frame):
-   start <- min(deployments$date_time_deployed)
+   # This plots all files projected against common high tide times (2 day
+   # time frame). na.rm handles loggers with a blank deployed time (e.g.
+   # PEG's 2025_10_28 deployment has a few) that would otherwise make
+   # min() return NA and drop the whole window.
+   start <- min(deployments$date_time_deployed, na.rm = TRUE)
    end <-  start + lubridate::make_difftime(2 * 3600 * 24, units = "days")
    
    p3 <- plot_all_loggers_with_high_tides(calibrated_dir, common_high_tides, 

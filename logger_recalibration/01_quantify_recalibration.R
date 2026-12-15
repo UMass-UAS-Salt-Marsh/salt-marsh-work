@@ -1,0 +1,93 @@
+library(tidyverse)
+library(readr)
+library(readxl)
+library(VulnToolkit)
+library(pracma) # Used by find_high_tides() to find peaks accurately
+library(sf)
+
+# Source files in R directory
+invisible(
+   list.files("R/", pattern = "\\.[Rr]$", full.names = TRUE) |> lapply(source)
+)
+
+pathtools::set_path_scheme("inundation_metrics/paths.yml")
+
+min_depth <- 0.1
+
+# Read in standard site table with site abbreviation and name. `site`
+# stays the lidar-style lowercase code (matching paths.yml and the
+# sites_data_root layout); `display_site` is the uppercase hydrology
+# code used historically by this pipeline.
+sites <- readr::read_tsv("inundation_metrics/Data/sites.txt",
+                         show_col_types = FALSE) |>
+   select(site, site_name)
+
+selected_sites <- c("rr", "oth", "wes", "wel", "peg")
+sites <- sites[match(selected_sites, sites$site), ]
+sites$display_site <- toupper(sites$site)
+sites$display_site[sites$display_site == "RR"] <- "RED"
+
+# A site can have more than one deployment on record (e.g. PEG has
+# both 2023_08_03 and 2025_10_28) -- every deployment found gets
+# quantified and stacked, tagged with its own deployment_date. A site
+# whose water-logger data hasn't landed on the NAS yet (see
+# dev/workplan.md) is skipped rather than failing the whole run.
+result <- list()
+for (i in seq_len(nrow(sites))) {
+   site <- sites$site[i]
+   display_site <- sites$display_site[i]
+   site_name <- sites$site_name[i]
+
+   deployment_dates <- list_deployment_dates(site)
+   if (length(deployment_dates) == 0) {
+      message("Skipping ", display_site, " (", site_name, "): ",
+              "no water-logger deployments found on the NAS yet.")
+      next
+   }
+
+   for (date_deployed in deployment_dates) {
+      message("Processing ", display_site, " (", site_name, "), ",
+              "deployment ", date_deployed)
+
+      spatial <- tryCatch({
+         calibrated_dir <- pathtools::get_path("calibrated_dir", site = site,
+                                               date_deployed = date_deployed)
+         deployment_file <- resolve_deployment_file(site, date_deployed)
+         deployments <- read_water_logger_deployments(deployment_file)
+
+         tides <- find_common_high_tides(calibrated_dir, deployments,
+                                         min_depth = min_depth)
+         d <- assess_water_logger_errors(calibrated_dir, deployments,
+                                         tides$common_high_tides,
+                                         min_depth = min_depth)
+         prep_spatial_data(d, deployments)
+      }, error = function(e) {
+         message("Skipping ", display_site, " deployment ", date_deployed,
+                 ": ", conditionMessage(e))
+         NULL
+      })
+
+      if (is.null(spatial)) next
+
+      spatial$site <- display_site
+      spatial$deployment_date <- date_deployed
+
+      result[[length(result) + 1]] <- spatial
+   }
+}
+
+summary <- do.call(rbind, result)
+
+dir.create("logger_recalibration/Data", showWarnings = FALSE)
+readr::write_csv(summary,
+                 "logger_recalibration/Data/recalibration_summary.csv")
+
+summary |>
+   group_by(site, deployment_date) |>
+   summarise(
+      n_loggers = n(),
+      mean_abs_diff = mean(abs(mean_wse_diff), na.rm = TRUE),
+      mean_sd = mean(sd_wse_diff, na.rm = TRUE),
+      .groups = "drop"
+   ) |>
+   print(n = Inf)

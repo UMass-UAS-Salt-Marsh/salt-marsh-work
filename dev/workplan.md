@@ -244,19 +244,69 @@ duplicates the same pattern.
 
 ## Phase 1 — Logger recalibration, quantify across 5 sites
 
-- [ ] Generalize `logger_recalibration/recalibration_report.Rmd` (the
+- [x] Generalize `logger_recalibration/recalibration_report.Rmd` (the
   canonical/latest one per `logger_recalibration/README.md`) to take
-  `site` as a parameter and loop/iterate over all 5 sites instead of
-  the current single hand-edited site. Resolve `calibrated_dir` /
+  `site` (now the lowercase pathtools code, e.g. `"wel"`) and
+  `date_deployed` as params, resolving `calibrated_dir` /
   `deployment_file` via `inundation_metrics/paths.yml` and
-  `list_deployment_dates()`/`resolve_deployment_file()` (same as
-  Phase 0 did for `01_calculate_metrics_and_combine.R`) rather than
-  the old hardcoded `inundation_metrics/Data/<SITE>/` paths in
-  `recalibrate_sites.R`.
-- [ ] Run it for RED, OTH, WES, WEL now; PEG once Phase 0's data
-  dependency is satisfied.
-- [ ] Produce a combined summary (mean WSE-diff and SD per logger,
-  per site) for your review. No elevation adjustment applied.
+  `resolve_deployment_file()` (same pattern as Phase 0's
+  `01_calculate_metrics_and_combine.R`) instead of the old hardcoded
+  `inundation_metrics/Data/<SITE>/` paths and hand-typed
+  `deployment_file_name` vector. `recalibrate_sites.R` is untouched
+  (not in scope -- the Rmd is the canonical/latest script per the
+  README, and the two are already "intentionally redundant").
+- [x] Added `logger_recalibration/01_quantify_recalibration.R`, a
+  driver mirroring `01_calculate_metrics_and_combine.R`'s loop/skip
+  pattern: loops over all 5 sites x every deployment date
+  `list_deployment_dates()` finds, calling `find_common_high_tides()`
+  / `assess_water_logger_errors()` / `prep_spatial_data()` directly
+  (same 3-call chain the Rmd uses -- kept as a separate literal call
+  chain rather than a new shared function, consistent with this
+  topic's existing "intentionally redundant" scripts per
+  `logger_recalibration/README.md`). A site/deployment with no data or
+  a processing error is skipped via `message()`, not fatal.
+- [x] Ran it for OTH, WEL, and both PEG deployments (RED and WES still
+  have no NAS water-logger data -- see "Still blocked" above, this is
+  unchanged from Phase 0). Verified the generalized Rmd itself
+  end-to-end too (via `knitr::purl()` + direct execution, since this
+  shell has no pandoc to actually knit HTML -- the person should
+  confirm `rmarkdown::render()` works in RStudio, which normally
+  bundles pandoc).
+- [x] **Found and fixed while verifying** (none anticipated in the
+  original plan -- all pre-existing bugs predating this round, only
+  surfaced because PEG is csv-based and partly has data-entry gaps):
+  - `find_common_high_tides()` and `assess_water_logger_errors()` (its
+    module-level `logger_data_file_pattern`) only matched `_cal.xlsx`
+    filenames -- broke for PEG's `.csv` exports entirely, and for
+    PEG's `2023_08_03` deployment specifically (calibrated files there
+    are named `<serial>_calSalt.csv`, not `<serial>_cal.csv`). Fixed
+    both to match on the leading 8-digit serial number only, same
+    convention `read_water_logger_data()` already uses, rather than
+    assuming a fixed suffix.
+  - `recalibration_report.Rmd`'s "high tides all loggers" chunk did
+    `start <- min(deployments$date_time_deployed)` with no `na.rm`;
+    PEG's `2025_10_28` deployment has 3 loggers with a blank deployed
+    time (same data-entry gap Phase 0 already found and skips
+    elsewhere), which made `min()` return `NA` and silently emptied
+    the whole plot's data. Added `na.rm = TRUE`.
+- [x] Produced the combined summary (mean WSE-diff and SD per logger,
+  per site/deployment) for review:
+  `logger_recalibration/Data/recalibration_summary.csv` (138 logger
+  rows: OTH 22, WEL 38, PEG `2023_08_03` 40, PEG `2025_10_28` 37 -- not
+  all loggers per deployment make it into the summary; the function
+  chain drops loggers with too few high-tide observations above
+  `min_depth`, separately from Phase 0's missing-deployment-time
+  skips). Aggregated per site/deployment:
+
+  | site | deployment_date | n_loggers | mean_abs_diff | mean_sd |
+  |------|------------------|-----------|---------------|---------|
+  | OTH  | 2022_07_07       | 22        | 0.0324        | 0.0293  |
+  | WEL  | 2022_10_19       | 38        | 0.0267        | 0.0226  |
+  | PEG  | 2023_08_03       | 40        | 0.0461        | 0.0244  |
+  | PEG  | 2025_10_28       | 37        | 0.0538        | 0.0252  |
+
+  No elevation adjustment applied -- quantify only, per the
+  2026-12-14 decision above.
 
 ## Phase 2 — Inundation metrics, 5 sites
 

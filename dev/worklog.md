@@ -18,6 +18,89 @@ reading it in full.
 
 ## 2026-12-15 — branch five-site-hydrology
 
+### Phase 1 — logger recalibration generalized and run (OTH, WEL, PEG)
+
+Generalized `logger_recalibration/recalibration_report.Rmd` (the
+canonical/latest script per `logger_recalibration/README.md`) to take
+`site` (lowercase pathtools code, e.g. `"wel"`) and `date_deployed` as
+params, resolving `calibrated_dir`/`deployment_file` via
+`inundation_metrics/paths.yml` and `resolve_deployment_file()` --
+same pattern Phase 0 applied to `01_calculate_metrics_and_combine.R`
+-- instead of the old hardcoded `inundation_metrics/Data/<SITE>/`
+paths and hand-typed `deployment_file_name` vector. Also removed its
+unused `library(mblm)` call (package isn't installed anywhere on this
+machine and nothing in `R/` calls it; same removal made in the new
+driver script below). Left `recalibrate_sites.R` untouched -- out of
+scope, intentionally redundant with the Rmd per the README.
+
+Added `logger_recalibration/01_quantify_recalibration.R`: a driver
+mirroring `01_calculate_metrics_and_combine.R`'s loop/skip pattern,
+looping over all 5 sites x every deployment date
+`list_deployment_dates()` finds on the NAS, calling
+`find_common_high_tides()` / `assess_water_logger_errors()` /
+`prep_spatial_data()` directly (the same 3-call chain the Rmd uses --
+kept as a separate literal call chain rather than factored into a new
+shared function, consistent with this topic's existing
+"intentionally redundant" scripts). A site/deployment with no data or
+a processing error is skipped via `message()`, not fatal.
+
+Ran it for real: RED and WES are still skipped (no NAS water-logger
+data yet, unchanged from Phase 0's status). OTH, WEL, and both of
+PEG's deployments (`2023_08_03`, `2025_10_28`) all ran clean. Also
+verified the generalized Rmd itself for all three sites, end to end
+(via `knitr::purl()` + directly executing the extracted code, since
+this shell has no pandoc to actually knit HTML -- rendering itself is
+unverified here; the person should confirm `rmarkdown::render()` works
+in RStudio, which normally bundles pandoc).
+
+Found and fixed, while verifying against real PEG data (none of these
+were anticipated in the original plan -- all pre-existing bugs,
+surfaced only because PEG is csv-based and has some data-entry gaps):
+
+- `find_common_high_tides()`'s file-selection step and
+  `assess_water_logger_errors()`'s module-level
+  `logger_data_file_pattern` both only matched `<serial>_cal.xlsx`
+  filenames. This broke entirely for PEG's `.csv` exports, and even
+  after accepting `.csv`, PEG's `2023_08_03` deployment specifically
+  names its files `<serial>_calSalt.csv` rather than
+  `<serial>_cal.csv`. Fixed both to match on the leading 8-digit
+  serial number only (`substring(basename(files), 1, 8)` /
+  `^[[:digit:]]+.*\\.(xlsx|csv)$`), the same convention
+  `read_water_logger_data()` already uses, instead of assuming a fixed
+  suffix.
+- `recalibration_report.Rmd`'s "high tides all loggers" chunk computed
+  `start <- min(deployments$date_time_deployed)` with no `na.rm`.
+  PEG's `2025_10_28` deployment has 3 loggers with a blank deployed
+  time (the same data-entry gap Phase 0 already found and skips
+  elsewhere in the inundation-metrics pipeline), which made `min()`
+  return `NA` and silently emptied that whole plot's data (a
+  downstream `ggplot2::facet_wrap()` error is what actually surfaced
+  it). Added `na.rm = TRUE`.
+
+Ran `lintr::lint()` on the three changed/new R files per `CLAUDE.md`;
+fixed the one hit that landed on a line I'd actually written (an
+indentation mismatch in `find_common_high_tides.R`'s new file-matching
+code) and left the large amount of pre-existing style debt elsewhere
+in those two legacy files alone, per the same judgment call Phase 0
+already made for `spatial_plotting.R`. Ran the full
+`devtools::test()` suite (21 passing, no change from before).
+
+Produced the combined summary for review, written to
+`logger_recalibration/Data/recalibration_summary.csv` (138 logger
+rows: OTH 22, WEL 38, PEG `2023_08_03` 40, PEG `2025_10_28` 37).
+Aggregated per site/deployment -- mean absolute WSE difference and
+mean SD across loggers:
+
+| site | deployment_date | n_loggers | mean_abs_diff | mean_sd |
+|------|------------------|-----------|---------------|---------|
+| OTH  | 2022_07_07       | 22        | 0.0324        | 0.0293  |
+| WEL  | 2022_10_19       | 38        | 0.0267        | 0.0226  |
+| PEG  | 2023_08_03       | 40        | 0.0461        | 0.0244  |
+| PEG  | 2025_10_28       | 37        | 0.0538        | 0.0252  |
+
+No elevation adjustment applied -- quantify only, per the 2026-12-14
+decision recorded in `dev/workplan.md`.
+
 ### Data migration status check (OTH, WEL filename fixes verified end to end)
 
 Checked which sites/deployments the Phase 0 pipeline can fully ingest

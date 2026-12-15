@@ -1,4 +1,4 @@
-logger_data_file_pattern <- "[[:digit:]]*_cal.xlsx$"
+logger_data_file_pattern <- "^[[:digit:]]+.*\\.(xlsx|csv)$"
 
 
 #' assess_water_logger_errors
