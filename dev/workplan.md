@@ -36,9 +36,53 @@ Done, committed on `five-site-hydrology`:
   calls in `read_water_logger_deployments()` that only worked because
   another loaded package happened to attach `lubridate` as a side
   effect.
+- **Phase 0 done for `01_calculate_metrics_and_combine.R`** (the
+  `logger_recalibration/` half of Phase 0 is deferred to Phase 1 --
+  see note there): added `inundation_metrics/paths.yml`,
+  `R/list_deployment_dates.R`, and `R/resolve_deployment_file.R`;
+  rewrote the driver to resolve paths via `pathtools` and loop over
+  all 5 sites x every deployment date found per site, skipping
+  (via `message()`) a site with no NAS data yet or a single
+  deployment that errors (e.g. a mid-migration folder whose
+  deployment file isn't renamed to convention yet), rather than
+  failing the whole run.
+- **Found and fixed while verifying Phase 0 against real PEG data**
+  (none of these were anticipated in the original plan):
+  - `read_water_logger_data()` only read `.xlsx` via `read_excel()`;
+    PEG's calibrated files are all `.csv` (same HOBOware header
+    layout, different export format). Added a csv-reading branch.
+  - PEG's depth column is sometimes labeled `"Water Level, meters"`
+    rather than `"Sensor Depth"` -- confirmed by value range (tracks
+    near 0 regardless of each logger's platform elevation, unlike an
+    absolute elevation would) that it's the same depth-above-sensor
+    quantity under HOBOware's other barometric-compensation label.
+    Added `water_level` to `alternative_depth_names`.
+  - `read_water_logger_deployments()` required `northings`/`eastings`;
+    PEG's 2025_10_28 deployment file uses singular
+    `Northing`/`Easting`. Added the same singular-to-plural rename
+    already used for `Serial`/`Serial #`.
+  - `calculate_inundation_metrics()`'s per-logger skip logic was
+    broken (typo `skkipped` instead of `skipped`, and `serial_number`
+    referenced before assignment): a logger that failed to read
+    didn't actually get skipped, it silently reused the previous
+    iteration's stale `data`, corrupting the result with a duplicate/
+    wrong row instead of a clean drop. Fixed; now skipped loggers are
+    tracked by serial and correctly excluded.
+  - Added a clear `stop()` in `read_water_logger_data()` for a logger
+    with a missing deployed/pulled date or time (a blank "Time
+    Deployed"/"Time Pulled" cell in the deployment sheet -- a real
+    data-entry gap, not a code bug) instead of letting it crash
+    deep in `VulnToolkit`-adjacent logic with a cryptic
+    "missing value where TRUE/FALSE needed".
+  - Ran `lintr::lint()` on every changed/new R file per `CLAUDE.md`
+    and fixed all hits (the pre-existing files had many pre-existing
+    style violations, not just ones on touched lines).
+  - Verified end-to-end against real PEG data (both deployments):
+    40 + 38 = 78 rows combined, matching expected logger counts minus
+    cleanly-skipped loggers with missing deployment times.
 
-Not started yet: everything else below (Phase 0's `paths.yml`
-scaffolding is next).
+Not started yet: Phase 1's `logger_recalibration/` path-resolution
+work, and everything in Phase 2 onward.
 
 ## Data-layout convention (decided 2026-12-15, supersedes the stalled
 migration doc)
@@ -53,12 +97,29 @@ it). Within `calibrated/`:
   should glob/pattern-match within the folder rather than assume an
   exact filename (this is already how `calculate_inundation_metrics()`
   finds calibrated files today).
-- `<site>_<date_deployed>_deployment_info.csv` **or** `.xlsx` is the
+- `<site>_<date_deployed>_deployments.csv` **or** `.xlsx` is the
   one exactly-named file per deployment (hence the xlsx-reading work
-  above).
+  above). Renamed from `deployment_info` to `deployments` 2026-12-15
+  after PEG's migration landed with that name already.
+- A site can have **multiple deployment folders** (multiple
+  `<date_deployed>` dates) — PEG now has two (`2023_08_03`,
+  `2025_10_28`). Decision (2026-12-15): process every deployment
+  folder found for a site, run `calculate_inundation_metrics()` per
+  deployment, and stack the results with a `deployment_date` column
+  added, rather than picking just one.
 
 The user is moving files into this layout manually, independently of
 this repo/plan; see "Context" below for how that gates each site.
+
+**Update (2026-12-15)**: PEG's water-logger data has landed on the NAS
+in full canonical layout
+(`U:/projects/uas_veg/sites/peg/water_logger/2023_08_03/` and
+`.../2025_10_28/`) and both deployments now process successfully
+end-to-end. OTH has a `2022_07_07` folder too, but it's mid-migration
+— the deployment file inside hasn't been renamed to the
+`oth_2022_07_07_deployments.{csv,xlsx}` convention yet, so it's
+currently skipped with a message rather than erroring. RED/WES/WEL
+remain empty placeholders, still fully blocked.
 
 ## Context / decisions already made with the user (2026-12-14)
 
@@ -98,48 +159,52 @@ reading from repo-committed copies under `inundation_metrics/Data/
 <SITE>/`. `logger_recalibration/recalibrate_sites.R` (lines 33–38)
 duplicates the same pattern.
 
-- [ ] Add `inundation_metrics/paths.yml`, a `pathtools` path scheme
+- [x] Add `inundation_metrics/paths.yml`, a `pathtools` path scheme
   mirroring `lidar/paths.yml`'s structure (roots block + templates),
-  reusing the existing `sites_data_root: "U:/projects/uas_veg/sites"`
-  root. Templates needed, matching the data-layout convention decided
-  above:
-  - `calibrated_dir` → `{@sites_data_root}/{site}/water_logger/
-    {date_deployed}/calibrated` (files inside keep their native
-    name/format — glob within this folder, don't template individual
-    filenames)
-  - `deployment_info` → `{@sites_data_root}/{site}/water_logger/
-    {date_deployed}/calibrated/{site}_{date_deployed}_deployment_info.{ext}`
-    where `ext` is `csv` or `xlsx` — needs whatever `pathtools`'
-    mechanism is for trying alternate extensions (check its docs/
-    other usages), or a small wrapper that tries both.
-  - Still open: what `date_deployed` value to pass for each site
-    until files actually land — this template can't be exercised for
-    real until at least one site's migration completes.
-  - **Decision point** (unresolved): separate
-    `inundation_metrics/paths.yml` vs. folding into `lidar/paths.yml`
-    since the `sites_data_root` root overlaps — proposing separate
-    files (topics are organizationally distinct per `CLAUDE.md`),
-    loaded independently per pipeline. Flag if you'd rather share one
-    scheme.
-- [ ] Update `01_calculate_metrics_and_combine.R` and
+  with its own `sites_data_root: "U:/projects/uas_veg/sites"` root
+  (kept separate from `lidar/paths.yml`, decided below). Templates:
+  `water_logger_root`, `deployment_dir`, `calibrated_dir`,
+  `uncalibrated_dir`, `deployment_file_csv`/`deployment_file_xlsx`
+  (tried in turn by `resolve_deployment_file()`, since `pathtools`
+  has no alternate-extension mechanism). `date_deployed` is
+  deliberately not enumerated as a parameter -- a site can have
+  multiple deployment dates (PEG has `2023_08_03` and `2025_10_28`),
+  discovered on disk per site via `list_deployment_dates()`.
+  - **Decided (2026-12-15)**: separate `inundation_metrics/paths.yml`,
+    not folded into `lidar/paths.yml`, even though `sites_data_root`
+    is duplicated between them — topics stay organizationally
+    distinct per `CLAUDE.md`.
+- [x] Update `01_calculate_metrics_and_combine.R` to resolve
+  `calibrated_dir` / `deployment_file` via `pathtools::get_path()`
+  against this scheme, looping over all 5 sites **and all deployment
+  dates found for each site**, combining results with a
+  `deployment_date` column added. A site with no NAS data yet, or a
+  single deployment whose resolution/processing errors (e.g. a
+  mid-migration folder not yet renamed to convention), is skipped via
+  `message()` rather than failing the whole run.
+- [ ] **Deferred to Phase 1**: do the equivalent update for
   `logger_recalibration/recalibrate_sites.R`/`recalibration_report.Rmd`
-  to resolve `calibrated_dir` / `deployment_file` via
-  `pathtools::get_path()` against this scheme, looping over all 5
-  sites. For a site whose data hasn't landed on the NAS yet, skip it
-  with a `message()` (matching the `tryCatch`-and-fall-back pattern
-  `get_run_config()` uses in the lidar pipeline) rather than erroring
-  the whole run.
-- [ ] Leave the existing `inundation_metrics/Data/<SITE>/` repo
-  copies in place and unreferenced once the switchover lands, pending
-  a separate decision on removing them (not this plan's call — your
-  migration is independent).
+  — folded in there since Phase 1 already generalizes
+  `recalibration_report.Rmd` to loop over sites, and doing the
+  pathtools rewiring twice (once now, once during that
+  generalization) would be redundant.
+- [x] Leave the existing `inundation_metrics/Data/<SITE>/` repo
+  copies in place and unreferenced — the new driver no longer reads
+  them at all (it resolves everything via `pathtools` against the
+  NAS layout now). Removing them is still a separate decision, not
+  this plan's call.
 
 ## Phase 1 — Logger recalibration, quantify across 5 sites
 
 - [ ] Generalize `logger_recalibration/recalibration_report.Rmd` (the
   canonical/latest one per `logger_recalibration/README.md`) to take
   `site` as a parameter and loop/iterate over all 5 sites instead of
-  the current single hand-edited site.
+  the current single hand-edited site. Resolve `calibrated_dir` /
+  `deployment_file` via `inundation_metrics/paths.yml` and
+  `list_deployment_dates()`/`resolve_deployment_file()` (same as
+  Phase 0 did for `01_calculate_metrics_and_combine.R`) rather than
+  the old hardcoded `inundation_metrics/Data/<SITE>/` paths in
+  `recalibrate_sites.R`.
 - [ ] Run it for RED, OTH, WES, WEL now; PEG once Phase 0's data
   dependency is satisfied.
 - [ ] Produce a combined summary (mean WSE-diff and SD per logger,

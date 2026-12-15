@@ -18,6 +18,109 @@ reading it in full.
 
 ## 2026-12-15 — branch five-site-hydrology
 
+### Phase 0: hydrology path infrastructure, plus bugs found verifying it against real PEG data
+
+Added `inundation_metrics/paths.yml`, a `pathtools` scheme separate
+from `lidar/paths.yml` (decided with the user: topics stay
+organizationally distinct even though `sites_data_root` is
+duplicated between them). Templates: `water_logger_root`,
+`deployment_dir`, `calibrated_dir`, `uncalibrated_dir`, and
+`deployment_file_csv`/`deployment_file_xlsx`. `date_deployed` is not
+enumerated as a scheme parameter — a site can have multiple
+deployment dates on record (PEG has both `2023_08_03` and
+`2025_10_28`), so the set is discovered on disk, not declared.
+
+Added two new one-function-per-file helpers: `R/list_deployment_dates.R`
+(lists `YYYY_MM_DD`-named subdirectories under a site's
+`water_logger_root`) and `R/resolve_deployment_file.R` (tries the csv
+template then the xlsx template, since `pathtools` has no
+alternate-extension mechanism). Both have tests using a throwaway
+`pathtools::path_scheme()` built from a temp yaml file + temp
+directories, not the real `inundation_metrics/paths.yml`.
+
+Rewrote `inundation_metrics/01_calculate_metrics_and_combine.R`'s
+site loop: resolves `site` lowercase (lidar-style, matching
+`sites_data_root`'s on-disk layout) separately from `display_site`
+uppercase (the historical hydrology output code, e.g. `rr` → `RED`);
+loops over all 5 sites and every deployment date `list_deployment_dates()`
+finds for each; wraps per-deployment resolution + processing in
+`tryCatch`, so a site with no NAS data yet, or one bad/mid-migration
+deployment folder, is skipped with a `message()` instead of crashing
+the whole run. Output column `deployment_date` added. Left the output
+filename as `four_sites.Rds` for now — renaming it is Phase 2's job
+(tracked in `dev/workplan.md`), and this driver's old
+`inundation_metrics/Data/<SITE>/` repo-copy reads are now fully gone
+rather than just "unreferenced."
+
+While verifying this against PEG's real NAS data (the only site whose
+migration has landed), found and fixed several things the original
+plan hadn't anticipated:
+
+- **`read_water_logger_data()` only supported `.xlsx`** via
+  `readxl::read_excel()` with a fixed `cell_limits()`/`col_types`
+  read. PEG's calibrated files are all `.csv`, exported by the same
+  HOBOware calibration workflow with the identical header layout
+  (title row, then a header row with each column's serial embedded
+  as `LGR S/N: <serial>`, data from row 3) — just a different export
+  format. Added a csv branch (`utils::read.csv()` + explicit
+  `lubridate::parse_date_time()` on the date column) alongside the
+  existing xlsx branch, and widened `calculate_inundation_metrics()`'s
+  file glob from `"cal.xlsx"` to `"\\.(xlsx|csv)$"`.
+- **New depth-column alias**: PEG's depth column is sometimes labeled
+  `"Water Level, meters"` instead of `"Sensor Depth"`. Confirmed by
+  checking value ranges across several PEG loggers (all cluster near
+  0 m regardless of each logger's platform elevation, which spans
+  0.17–1.9 m in the deployment file — an absolute elevation would
+  have tracked that) that it's the same depth-above-sensor quantity
+  under HOBOware's other barometric-compensation label, not a true
+  elevation. Added `"water_level"` to `alternative_depth_names`.
+- **`read_water_logger_deployments()` required `northings`/`eastings`**
+  (plural); PEG's `2025_10_28` deployment file uses singular
+  `Northing`/`Easting`. Added the same singular→plural rename already
+  used for `Serial #` → `Serial`.
+- **Fixed a real pre-existing bug in `calculate_inundation_metrics()`'s
+  per-logger skip handling**: a typo (`skkipped` instead of `skipped`)
+  meant the skip list was never actually populated, and
+  `serial_number` was read from `data$serial[1]` — i.e. referenced
+  *after* the skip check, so on a read failure it held the *previous*
+  iteration's value. A logger that failed to read wasn't skipped at
+  all; it silently reused the previous iteration's stale `data`,
+  producing a duplicate/wrong row in the output instead of a clean
+  drop. Caught this by running the real PEG `2025_10_28` deployment,
+  where 3 loggers fail to read (see below) — serial `21071955`
+  appeared twice in the result before the fix. Fixed by computing
+  `serial_number` from the filename up front and `next`-ing out of
+  the loop body on error.
+- Added a clear `stop()` in `read_water_logger_data()` for a logger
+  whose deployment row has a missing deployed/pulled date or time
+  (blank `"Time Deployed"`/`"Time Pulled"` cell — true in 3 of PEG's
+  `2025_10_28` loggers, a data-entry gap, not a code bug) instead of
+  letting execution fall through to a cryptic
+  "missing value where TRUE/FALSE needed" deep in the
+  `fld.dur()`/`is_deployed` comparison logic.
+- Ran `lintr::lint()` on every changed/new R file (per `CLAUDE.md`'s
+  pre-commit policy) and fixed every hit, including many pre-existing
+  style violations in `calculate_inundation_metrics.R` and
+  `read_water_logger_deployments.R` that predated this session's
+  edits (single-quoted strings, `=` assignment, missing spaces,
+  trailing whitespace, 2-space indent instead of the project's
+  3-space). Re-verified against real PEG data after each reformat to
+  confirm no functional regressions.
+
+End-to-end result: both PEG deployments process cleanly (40 + 38 = 78
+rows after the 3-logger drop), OTH's mid-migration `2022_07_07`
+folder is skipped with a clear message (its deployment file isn't
+renamed to convention yet), and RED/WES/WEL are skipped as "no NAS
+data yet." `devtools::test()` passes 19/19 after adding tests for
+`list_deployment_dates()`, `resolve_deployment_file()`, and the new
+csv/`water_level`/missing-time-error behavior of
+`read_water_logger_data()`.
+
+Also updated the data-layout convention: deployment file basename is
+`<site>_<date_deployed>_deployments` (dropped `_info`, per PEG's
+already-migrated filenames) — `dev/workplan.md` has the full decision
+history.
+
 ### Informal package scaffolding (DESCRIPTION, NAMESPACE, .Rbuildignore)
 
 Added `DESCRIPTION`, a hand-written `NAMESPACE`, and `.Rbuildignore`

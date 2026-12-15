@@ -7,12 +7,13 @@
 #' at a site.
 #'
 #' @param calibrated_dir The path to a directory containing calibrated logger
-#' output. These should be excel files with tabular data.  The columns
+#' output -- either `.xlsx` or `.csv` files with tabular data.  The columns
 #' names are cleaned with regular expressions that deletes the first comma
 #' and everything after it, replaces blanks with "_", deletes periods,
 #' and converts the names to lower case.  Finally, due to variability in the
 #' naming of the depth column after applying the above cleaning it converts
-#' `"sendor_depth"` or `"sensor_depth_brackish"`, if present, to `"depth"`.
+#' `"sensor_depth"`, `"sensor_depth_brackish"`, or `"water_level"`, if
+#' present, to `"depth"`.
 #' Only two columns are used from each file: `"date_time"`, and
 #' `"sensor_depth"`.
 #'
@@ -54,126 +55,120 @@
 #' @export
 #' @examples
 calculate_inundation_metrics <- function(calibrated_dir, deployment_file) {
-   
-   
+
    calibrated_files <- list.files(path = file.path(calibrated_dir),
-                                  pattern = "cal.xlsx", full.names = TRUE)
-   
+                                  pattern = "\\.(xlsx|csv)$",
+                                  ignore.case = TRUE, full.names = TRUE)
+
    if (!file.exists(deployment_file)) {
       stop("CSV file with deployment information not found at ",
            deployment_file)
    }
-   
-   if(!length(calibrated_files) > 1) {
+
+   if (!length(calibrated_files) > 1) {
       stop("Expected multiple calibrated logger files. ",
            "Found ", length(calibrated_files),
            " in ", calibrated_dir)
    }
-   
-   
+
    # Read deployment data  (AKA elevation data "elev")
    deployments <- read_water_logger_deployments(deployment_file)
-   
+
    # Initialize empty result table
    n <- length(calibrated_files)
-   flood_table = tibble('serial_number'=  integer(n),
-                        'Proportion_Time_Inundated'= numeric(n),
-                        'Median_Time_Inundated' = numeric(n),
-                        'Median_Inundation_Level' = numeric(n),
-                        'Elevation' = numeric(n),
-                        'Type' = character(n),
-                        'Percentile_80_Depth' = numeric(n),
-                        'Percentile_95_Depth' = numeric(n),
-                        'Wet_75_Percentile_Depth' = numeric(n))
-   
+   flood_table <- tibble("serial_number" = integer(n),
+                         "Proportion_Time_Inundated" = numeric(n),
+                         "Median_Time_Inundated" = numeric(n),
+                         "Median_Inundation_Level" = numeric(n),
+                         "Elevation" = numeric(n),
+                         "Type" = character(n),
+                         "Percentile_80_Depth" = numeric(n),
+                         "Percentile_95_Depth" = numeric(n),
+                         "Wet_75_Percentile_Depth" = numeric(n))
+
    # Process calibrated logger files in loop
    message("Processing logger files\n")
-   skipped <- numeric(0) # keep track of any skipped  serial numbers
+   skipped <- character(0) # keep track of any skipped serial numbers
    for (i in seq_along(calibrated_files)) {
-      if(i %% 5 == 0)
-         cat("\t", round(i / length(calibrated_files)* 100, 1), "%\n")
-      
+      if (i %% 5 == 0)
+         cat("\t", round(i / length(calibrated_files) * 100, 1), "%\n")
+
       # Set file path and serial number
       file <- calibrated_files[i]
-      
+      serial_number <- basename(file) |> substring(1, 8)
+
       a <- tryCatch({
          data <- read_water_logger_data(file, deployments)
       },
       error = function(e) e)
-      
-      if(inherits(a, "error")){
-         cat("Skipping", i, " sn: ", serial_number, "\n\t", 
-             "error: ", a$message)
-         skkipped <- c(skipped, serial_number)
+
+      if (inherits(a, "error")) {
+         cat("Skipping", i, " sn: ", serial_number, "\n\t",
+             "error: ", a$message, "\n")
+         skipped <- c(skipped, serial_number)
+         flood_table$serial_number[i] <- serial_number
+         next
       }
-      
-      serial_number <- data$serial[1]
-      
+
       logger_row <- which(deployments$serial == serial_number)
       logger_elevation <- deployments$elevation[logger_row]
       logger_type <- deployments$type[logger_row]
-      
+
       # Truncate depth at 0 (no negative depths allowed)
       data$depth[data$depth < 0] <- 0
-      
+
       # Define inundation
       data$wet <- data$depth > 0.02
-      
+
       # Calculate height of surface (water level if wet) above sea level
-      data$ht_above_sl = data$depth + logger_elevation
-      
+      data$ht_above_sl <- data$depth + logger_elevation
+
       ### Calculate metrics ###
       wet_percentile <- quantile(data$depth[data$wet], probs = c(.75))
       eighty_per_depth <- quantile(data$depth, probs = c(.8))
       ninetyfive_per_depth <- quantile(data$depth, probs = c(.95))
-      
-      # Tide data not used:
-      # HL.NL <- HL(level = data$ht_above_sl, time = data$date_time)
-      
+
       at_loggerelev_freq <- fld.dur(logger_elevation + .02, data$ht_above_sl)
-      
-      timeinund  <- dur.events(elevation = logger_elevation + .02,
-                               level = data$ht_above_sl,
-                               units = "10 minutes", percentile = 0.5)
-      
-      
+
+      timeinund <- dur.events(elevation = logger_elevation + .02,
+                              level = data$ht_above_sl,
+                              units = "10 minutes", percentile = 0.5)
+
       med_level <- fld.depth(level = data$ht_above_sl,
                              elevation = logger_elevation + .02,
                              percentile = 0.5)
-      
+
       # Save values to table
       flood_table$serial_number[i] <- serial_number
-      flood_table$Proportion_Time_Inundated[i] <-  at_loggerelev_freq
+      flood_table$Proportion_Time_Inundated[i] <- at_loggerelev_freq
       flood_table$Median_Time_Inundated[i] <- timeinund
       flood_table$Median_Inundation_Level[i] <- med_level
-      flood_table$Elevation[i] = logger_elevation
-      flood_table$Type[i] = logger_type
-      flood_table$Percentile_80_Depth[i] =  eighty_per_depth
-      flood_table$Percentile_95_Depth[i] = ninetyfive_per_depth
-      flood_table$Wet_75_Percentile_Depth[i] = wet_percentile
-      
+      flood_table$Elevation[i] <- logger_elevation
+      flood_table$Type[i] <- logger_type
+      flood_table$Percentile_80_Depth[i] <- eighty_per_depth
+      flood_table$Percentile_95_Depth[i] <- ninetyfive_per_depth
+      flood_table$Wet_75_Percentile_Depth[i] <- wet_percentile
+
    }  # end loop through calibrated files
-   
-   
+
    if (length(skipped) != 0) {
       message(length(skipped), " logger(s) dropped from results. SN:\n\t",
               paste(skipped, collapse = ",\n\t", sep = ""), sep = "")
-      
-      flood_table <- flood_table[!flood_table$serial_number %in% skipped, , drop = FALSE]
-      
+
+      flood_table <- flood_table[
+         !flood_table$serial_number %in% skipped, , drop = FALSE
+      ]
    }
-   
+
    deployments2 <- deployments |>
-      mutate(serial_number  = as.character(serial)) |>
+      mutate(serial_number = as.character(serial)) |>
       select(serial_number,
              Easting = eastings,
              Northing = northings)
-   
-   
+
    flood_table$serial_number <- as.character(flood_table$serial_number)
-   
-   result <- dplyr::left_join(flood_table, deployments2, by = "serial_number" )
-   
-   
-   return(result)
+
+   result <- dplyr::left_join(flood_table, deployments2, by = "serial_number")
+
+   result
 }

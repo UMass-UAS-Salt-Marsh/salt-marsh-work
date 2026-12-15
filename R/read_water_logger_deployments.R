@@ -1,5 +1,3 @@
-
-
 #' Read table of water logger deployments
 #'
 #' @param deployment_file path to file with water logger deployment
@@ -9,7 +7,7 @@
 #' @export
 #'
 #' @examples
-read_water_logger_deployments <- function(deployment_file){
+read_water_logger_deployments <- function(deployment_file) {
 
    # Read deployment data  (AKA elevation data "elev")
    if (grepl("\\.xlsx?$", deployment_file, ignore.case = TRUE)) {
@@ -17,26 +15,33 @@ read_water_logger_deployments <- function(deployment_file){
    } else {
       deployments <- read_csv(deployment_file, show_col_types = FALSE)
    }
-   if("Serial #" %in% names(deployments))
+   if ("Serial #" %in% names(deployments))
       deployments <- rename(deployments, Serial = `Serial #`)
    names(deployments) <- gsub("[[:blank:]]", "_", names(deployments)) |>
       tolower()
+
+   # Some deployment files use the singular "northing"/"easting"
+   # rather than "northings"/"eastings" -- e.g.
+   # peg_2025_10_28_deployments.csv.
+   if ("northing" %in% names(deployments))
+      deployments <- rename(deployments, northings = northing)
+   if ("easting" %in% names(deployments))
+      deployments <- rename(deployments, eastings = easting)
+
    required_deployment_cols <- c("serial", "date_deployed", "time_deployed",
                                  "date_pulled", "time_pulled", "northings",
                                  "eastings", "elevation", "type")
-   
-   
-   
+
    if (!all(required_deployment_cols %in% names(deployments))) {
       stop("Some expected columns missing from deployment file:",
            paste(setdiff(required_deployment_cols, names(deployments)),
                  collapse = ", "))
    }
-   
+
    deployments <- filter(deployments, !is.na(serial), !is.na(elevation))
 
    # Reformat deployment date time info
-   date_cols <-  c("date_deployed", "date_pulled")
+   date_cols <- c("date_deployed", "date_pulled")
    for (col in date_cols) {
 
       dates <- deployments[[col]]
@@ -49,18 +54,19 @@ read_water_logger_deployments <- function(deployment_file){
 
       # eg: "21Jul2022"  see WES/15Aug2022_WES_ArrayDataSheet.csv
       if (!lubridate::is.Date(dates) &&
-          grepl("^[[:digit:]]+[[:alpha:]]+[[:digit:]]+$", dates[1])) {
+             grepl("^[[:digit:]]+[[:alpha:]]+[[:digit:]]+$", dates[1])) {
          dates <- lubridate::dmy(dates)
       }
 
       # month/day/year   e.g. 9/15/2022  used in most files
       if (!lubridate::is.Date(dates) &&
-          grepl("^[[:digit:]]+/[[:digit:]]+/[[:digit:]]+$", dates[1])) {
+             grepl("^[[:digit:]]+/[[:digit:]]+/[[:digit:]]+$", dates[1])) {
          dates <- lubridate::mdy(dates)
       }
 
       if (!lubridate::is.Date(dates)) {
-         stop("Dates not processed correctly from ", deployment_file, " : ", col)
+         stop("Dates not processed correctly from ", deployment_file,
+              " : ", col)
       }
       deployments[[col]] <- dates
    }
@@ -80,17 +86,15 @@ read_water_logger_deployments <- function(deployment_file){
       paste(deployments$date_deployed, deployments$time_deployed, sep = " ") |>
       lubridate::ymd_hms()
    deployments$date_time_pulled <-
-      paste(deployments$date_pulled,deployments$time_pulled, sep = " ") |>
+      paste(deployments$date_pulled, deployments$time_pulled, sep = " ") |>
       lubridate::ymd_hms()
-   
-   final_cols <- c( required_deployment_cols[
-      !grepl("date|time",  required_deployment_cols)],
-                   "date_time_deployed", "date_time_pulled")
-                   
-   
-   
+
+   date_time_cols <- c("date_time_deployed", "date_time_pulled")
+   final_cols <- c(required_deployment_cols[
+      !grepl("date|time", required_deployment_cols)
+   ], date_time_cols)
+
    deployments <- select(deployments, all_of(final_cols))
-   
-   
-   return(deployments)
+
+   deployments
 }
