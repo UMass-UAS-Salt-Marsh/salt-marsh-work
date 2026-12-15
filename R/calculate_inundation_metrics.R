@@ -23,7 +23,7 @@
 #' Both `"Serial"` and `"Serial #"` are accepted names for the `"Serial"`
 #' column (prior to cleaning). After cleaning the required columns are
 #' `"serial"`, `"date_deployed"`, `"time_deployed"`, `"date_pulled"`,
-#' `"time_pulled"`, `"northings"`,`"eastings"`, and `"elevation"`.
+#' `"time_pulled"`, `"northing"`,`"easting"`, and `"elevation"`.
 #'
 #' @returns A data frame with columns:
 #' \item{`serial_number`}{The logger serial number}
@@ -163,8 +163,8 @@ calculate_inundation_metrics <- function(calibrated_dir, deployment_file) {
    deployments2 <- deployments |>
       mutate(serial_number = as.character(serial)) |>
       select(serial_number,
-             Easting = eastings,
-             Northing = northings)
+             Easting = easting,
+             Northing = northing)
 
    flood_table$serial_number <- as.character(flood_table$serial_number)
 

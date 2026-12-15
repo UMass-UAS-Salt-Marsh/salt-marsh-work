@@ -12,6 +12,36 @@ alongside elevation, as an indicator of surface ponding potential.
 
 ## Progress so far (2026-12-15)
 
+Done on `five-site-hydrology`:
+
+- **Canonical northing/easting naming decided**: singular `easting`/
+  `northing`, not plural, per the user's explicit preference. Survey
+  of real input files found plural is actually more common in the
+  raw data (all 4 legacy sites' array sheets, plus PEG's
+  `2023_08_03` sheet, use `Northings`/`Eastings`; only PEG's
+  `2025_10_28` sheet uses singular `Northing`/`Easting` — likely just
+  an inconsistency in that one spreadsheet, not a deliberate new
+  convention). Canonical form is a separate choice from input
+  prevalence, so this doesn't change which inputs are supported —
+  `read_water_logger_deployments()` still accepts both, now
+  normalizing plural to singular (flipped from the prior
+  singular-to-plural normalization). Propagated the singular
+  convention through `calculate_inundation_metrics()`'s
+  `deployments2` join and `R/spatial_plotting.R`'s
+  `prep_spatial_data()` (the one function there that reads
+  `easting`/`northing` directly), since both consume
+  `read_water_logger_deployments()`'s output. Added a
+  `tests/testthat/test-spatial_plotting.R` test for
+  `prep_spatial_data()` (previously untested). Left the rest of
+  `spatial_plotting.R`'s pre-existing lint debt alone — it's other
+  functions than the one touched, untested, and "another
+  collaborator's" exploratory code per `CLAUDE.md`, so a full
+  mechanical reformat felt like more risk than this change
+  warranted. Also noticed (not fixed): `plot_logger_error()`
+  references `Eastings`/`Northings` (capitalized, plural) columns
+  that don't exist in its input `d` regardless of this naming
+  decision — a pre-existing, unrelated bug.
+
 Done, committed on `five-site-hydrology`:
 
 - **Testing infrastructure added** (not part of the original plan,

@@ -18,6 +18,48 @@ reading it in full.
 
 ## 2026-12-15 — branch five-site-hydrology
 
+### Canonical northing/easting naming: singular, per user preference
+
+User asked whether singular (`Northing`/`Easting`) or plural
+(`Northings`/`Eastings`) should be canonical, after the earlier
+Phase 0 session added a singular→plural rename in
+`read_water_logger_deployments()`. Checked the real input files
+first: plural is actually the more common form in the raw data (all
+4 legacy sites' array sheets, plus PEG's `2023_08_03` sheet, use
+`Northings`/`Eastings`; only PEG's `2025_10_28` sheet uses singular —
+likely just an inconsistency in that one spreadsheet, not a
+deliberate new convention). Reported this, and the user said they
+prefer singular regardless.
+
+Flipped `read_water_logger_deployments()`'s normalization direction
+(plural input → singular canonical, `easting`/`northing`, instead of
+the other way around) and `required_deployment_cols` to match.
+Propagated to `calculate_inundation_metrics()`'s `deployments2` join
+(`Easting = easting, Northing = northing`) and
+`R/spatial_plotting.R`'s `prep_spatial_data()` (filter/`st_as_sf`/
+`latlon$easting`/`latlon$northing`), since both read
+`read_water_logger_deployments()`'s output directly. Added
+`tests/testthat/test-spatial_plotting.R` covering
+`prep_spatial_data()` (it had no test before).
+
+`R/spatial_plotting.R` has substantial pre-existing lint debt in its
+other functions (`map_logger_error`, `plot_logger_error`,
+`plot_high_tides`, `plot_all_loggers_with_high_tides`) — none of
+which this change touched, none of which have tests, and all of
+which are "another collaborator's" exploratory code per `CLAUDE.md`.
+Fixed lint only within `prep_spatial_data()` (the one function
+edited) rather than risk a mechanical reformat of untested plotting
+code; left the rest alone. Also noticed in passing (not fixed, out
+of scope): `plot_logger_error()` references `Eastings`/`Northings`
+(capitalized, plural) columns that don't exist in its input `d`
+regardless of this naming decision — a pre-existing, unrelated bug.
+
+Verified end-to-end against both real PEG deployments again (the
+`2023_08_03` sheet exercising the plural-input path, `2025_10_28`
+exercising the singular-input path) — both resolve to `easting`/
+`northing` correctly, same row counts as before (40 and 38). Full
+suite: 21/21 passing (2 new from `test-spatial_plotting.R`).
+
 ### Phase 0: hydrology path infrastructure, plus bugs found verifying it against real PEG data
 
 Added `inundation_metrics/paths.yml`, a `pathtools` scheme separate

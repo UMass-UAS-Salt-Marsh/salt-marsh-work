@@ -20,17 +20,18 @@ read_water_logger_deployments <- function(deployment_file) {
    names(deployments) <- gsub("[[:blank:]]", "_", names(deployments)) |>
       tolower()
 
-   # Some deployment files use the singular "northing"/"easting"
-   # rather than "northings"/"eastings" -- e.g.
-   # peg_2025_10_28_deployments.csv.
-   if ("northing" %in% names(deployments))
-      deployments <- rename(deployments, northings = northing)
-   if ("easting" %in% names(deployments))
-      deployments <- rename(deployments, eastings = easting)
+   # Canonical column names are singular ("northing"/"easting"); most
+   # deployment files (the legacy RED/OTH/WES/WEL array sheets, and
+   # PEG's 2023_08_03 sheet) use the plural "northings"/"eastings"
+   # instead, so normalize those to singular.
+   if ("northings" %in% names(deployments))
+      deployments <- rename(deployments, northing = northings)
+   if ("eastings" %in% names(deployments))
+      deployments <- rename(deployments, easting = eastings)
 
    required_deployment_cols <- c("serial", "date_deployed", "time_deployed",
-                                 "date_pulled", "time_pulled", "northings",
-                                 "eastings", "elevation", "type")
+                                 "date_pulled", "time_pulled", "northing",
+                                 "easting", "elevation", "type")
 
    if (!all(required_deployment_cols %in% names(deployments))) {
       stop("Some expected columns missing from deployment file:",

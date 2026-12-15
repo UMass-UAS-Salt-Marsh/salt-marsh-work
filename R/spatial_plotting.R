@@ -1,36 +1,33 @@
 prep_spatial_data <- function(selected_data, deployments = NULL) {
-   
-   
+
    deployments$serial <- as.character(deployments$serial)
-   
-   deployments <- filter(deployments, !is.na(eastings), !is.na(northings))
-   
-   d <- selected_data |> 
-      group_by(serial) |> 
-      summarise(mean_wse_diff = first(mean_wse_diff), 
-                sd_wse_diff = first( sd_wse_diff),
+
+   deployments <- filter(deployments, !is.na(easting), !is.na(northing))
+
+   d <- selected_data |>
+      group_by(serial) |>
+      summarise(mean_wse_diff = first(mean_wse_diff),
+                sd_wse_diff = first(sd_wse_diff),
                 ratio = first(ratio),
                 n = first(n)) |>
       ungroup() |>
       filter(!is.na(mean_wse_diff))
-   
-   
-   sf <- sf::st_as_sf(deployments, coords = c("eastings", "northings"), crs = 26919)
-   
-   latlon <- sf |> 
-      sf::st_transform("epsg:4326") |> 
-      sf::st_coordinates() |> 
+
+   sf <- sf::st_as_sf(deployments, coords = c("easting", "northing"),
+                      crs = 26919)
+
+   latlon <- sf |>
+      sf::st_transform("epsg:4326") |>
+      sf::st_coordinates() |>
       as.data.frame()
    names(latlon) <- c("lon", "lat")
    latlon$serial <- deployments$serial
-   latlon$eastings <- deployments$eastings
-   latlon$northings <- deployments$northings
-   
-   
-   d <- left_join(d, latlon, join_by(serial == serial) )
-   
-   
-   return(d)
+   latlon$easting <- deployments$easting
+   latlon$northing <- deployments$northing
+
+   d <- left_join(d, latlon, join_by(serial == serial))
+
+   d
 }
 
 
