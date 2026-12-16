@@ -38,11 +38,88 @@ whitebox::install_whitebox()
 See [`dev/whitebox_install.md`](dev/whitebox_install.md) for a log of
 this install.
 
-The structure is as follows:
-* `R/`  function code.  Source the `.R` files here to define functions.
-*  `inundation_metrics`  Calculate hydrology inundation metrics and perform regression against elevation at
-  four sites. Required data is included in git repository.
-* `lidar` Process lidar point clouds into elevation and height of returns.
-  See [`lidar/ARCHITECTURE.md`](lidar/ARCHITECTURE.md) for how the
-  pipeline works.
-* `logger_recalibration` - Recalibrate logger data by assuming a uniform water elevation at high tides
+## Structure
+
+Two largely independent pipelines share the `R/` function library:
+`inundation_metrics/` (with its optional `logger_recalibration/`
+precursor) and `lidar/`.
+
+* `R/` — function library.
+  Source the `.R` files here to define functions.
+
+### `inundation_metrics/`
+
+Processes water-depth logger time series into per-logger inundation
+metrics, then fits regressions of inundation vs. logger elevation.
+Required data is included in the git repository.
+
+* `01_calculate_metrics_and_combine.R` — for each migrated site
+  (`rr`, `oth`, `wes`, `wel`, `peg`, with `ess` pending migration)
+  reads calibrated logger Excel files plus a deployment CSV,
+  calls `calculate_inundation_metrics()`,
+  and writes the combined result to
+  `inundation_metrics/Data/four_sites.Rds`.
+* `02_hydrology_regression_and_plots.Rmd` — consumes `four_sites.Rds`,
+  produces scatter plots and a per-site/per-response linear model
+  table (`Model_Coefficients.csv`).
+* Key shared functions: `calculate_inundation_metrics()`
+  (orchestrator),
+  `read_water_logger_data()` (handles header serial-number check,
+  text-date recovery, and the various depth column names —
+  `sensor_depth`, `sensor_depth_brackish`),
+  `read_water_logger_deployments()` (handles both `Serial` and
+  `Serial #`, and both `dmy` and `mdy` date formats encountered
+  across sites).
+* Logger inundation threshold is hardcoded at `depth > 0.02` m.
+  Metrics use `VulnToolkit::fld.dur()`, `dur.events()`, `fld.depth()`.
+
+### `logger_recalibration/`
+
+Related to `inundation_metrics/`, but optional: an upstream precursor
+intended to fine-tune each logger's assumed elevation, not a required
+step in the inundation-metrics pipeline itself.
+It does this by finding common high tides across a site's loggers and
+assuming a uniform water surface across them at those moments, rather
+than relying solely on each logger's as-surveyed elevation.
+
+Separate exploratory scripts by another collaborator.
+Uses the same `R/` helpers (`find_high_tides`, `find_common_high_tides`,
+`assess_water_logger_errors`, `spatial_plotting`).
+`recalibration_report.Rmd` (per-site/deployment, parameterized via
+`pathtools`) is the canonical per-deployment report;
+`01_quantify_recalibration.R` batch-runs the same quantification
+across every site/deployment, writing each deployment's summary to
+the NAS.
+Earlier drafts (`readme.Rmd`, `recalibrate_sites.R`, the previous
+`recalibate_sites.R`) live under `logger_recalibration/old/`.
+
+### `lidar/`
+
+Processes LAS point clouds into ground rasters (DTMs) and a
+vegetation-height distribution raster, for a single site at a time.
+See [`lidar/ARCHITECTURE.md`](lidar/ARCHITECTURE.md) for the
+pipeline's stages, functions, and data flow (with a diagram);
+see [`lidar/readme.md`](lidar/readme.md) for the dream output
+(multi-band veg-height-distribution raster), site priorities, and
+important file-layout notes.
+
+Drivers split into a tuning half (`lidar/tuning/`) and a production
+half (`lidar/production/`):
+
+* `lidar/tuning/01_csf_tuning.R` — grid-searches CSF parameters for
+  one site/flight and scores each candidate DTM against elevation
+  control points (ECPs).
+* `lidar/tuning/02_ground_reference_selection.R` — compares a site's
+  tuned CSF DTMs against orthophoto DEMs and USGS lidar derived DEMs,
+  then (once a ground-reference decision is recorded) builds the
+  floor-bias-corrected USGS hybrid raster.
+* `lidar/production/01_ground_raster.R` — reproduces a site/flight's
+  ground raster from its recorded tuning decisions, with no grid
+  search or human judgment.
+* `lidar/production/02_veg_heights.R` — builds the final multi-band
+  vegetation-height-distribution raster.
+* `lidar/runs.yml` — hand-edited, not templated: the single source of
+  truth for each site's tuning decisions.
+* Output directories live under the `E:/uas_scratch/` scratch drive;
+  every scratch/output path is resolved via `pathtools::get_path()`
+  against `lidar/paths.yml`'s templates.

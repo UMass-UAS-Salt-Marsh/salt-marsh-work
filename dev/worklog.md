@@ -18,6 +18,36 @@ reading it in full.
 
 ## 2026-12-16 — branch five-site-hydrology
 
+### Moved pipeline/structure overview from CLAUDE.md to README.md
+
+At the user's request, migrated CLAUDE.md's "High-level architecture"
+section (the per-pipeline breakdown of `inundation_metrics/`,
+`logger_recalibration/`, and `lidar/` — which scripts exist, what
+they do, key shared functions) into README.md as a new "## Structure"
+section, replacing README's old four-line bullet list. CLAUDE.md's
+"High-level architecture" section is now a short pointer to README's
+"Structure" section instead of duplicating the content, plus the one
+lidar tuning/production-split sentence kept inline since it's more of
+an operating note than structural description.
+
+While moving it, added the brief `logger_recalibration/` framing the
+user asked for: it's related to `inundation_metrics/`, but optional —
+an upstream precursor meant to fine-tune each logger's assumed
+elevation (by finding common high tides across a site's loggers and
+assuming a uniform water surface across them at those moments) rather
+than a required step in the inundation-metrics pipeline itself. This
+is new framing, not present in CLAUDE.md's prior text, which only
+described logger_recalibration mechanically (shared helpers, canonical
+Rmd vs. batch driver) without saying how it relates to
+inundation_metrics or that it's optional.
+
+Also reordered README's pipeline sections so `logger_recalibration/`
+follows directly after `inundation_metrics/` (its order in the
+original four-line list put it last, after `lidar/`) — reads more
+naturally now that it's framed as a precursor.
+
+Docs-only change; no code touched, so no test/lint pass needed.
+
 ### Two more stale "not a package" claims found in CLAUDE.md, fixed
 
 Follow-up to the entry below — the user spotted that the "Repository

@@ -31,41 +31,14 @@ Workflow scripts live under topic subdirectories (`inundation_metrics/`, `lidar/
 
 ## High-level architecture
 
-Two largely independent pipelines that share the `R/` function library:
-
-### Inundation metrics pipeline (`inundation_metrics/`)
-Processes water-depth logger time series into per-logger inundation metrics, then fits regressions of inundation vs. logger elevation.
-
-- `01_calculate_metrics_and_combine.R` — for each migrated site (`rr`, `oth`, `wes`, `wel`, `peg`, with `ess` pending migration) reads calibrated logger Excel files plus a deployment CSV, calls `calculate_inundation_metrics()`, and writes the combined result to `inundation_metrics/Data/four_sites.Rds`.
-- `02_hydrology_regression_and_plots.Rmd` — consumes `four_sites.Rds`, produces scatter plots and a per-site/per-response linear model table (`Model_Coefficients.csv`).
-- Key shared functions: `calculate_inundation_metrics()` (orchestrator), `read_water_logger_data()` (handles header serial-number check, text-date recovery, and the various depth column names — `sensor_depth`, `sensor_depth_brackish`), `read_water_logger_deployments()` (handles both `Serial` and `Serial #`, and both `dmy` and `mdy` date formats encountered across sites).
-- Logger inundation threshold is hardcoded at `depth > 0.02` m. Metrics use `VulnToolkit::fld.dur()`, `dur.events()`, `fld.depth()`.
-
-### Lidar pipeline (`lidar/`)
-Processes LAS point clouds into ground rasters (DTMs) and a vegetation-height distribution raster, for a single site at a time.
-
-Drivers split into a tuning half (`lidar/tuning/`) and a production half (`lidar/production/`) — see `dev/worklog.md`, 2026-09-15, for the split and its rationale.
-
-- `00_explore_data.R` — interactive exploration on a single chunk; not part of the production flow.
-- `lidar/tuning/01_csf_tuning.R` — grid-searches CSF parameters for one site/flight and scores each candidate DTM against elevation control points (ECPs). Resolves the input cloud and ECP file via `pathtools::get_path("raw_lidar", site = , date = )` / `get_path("ecp_path")` (backed by `lidar/paths.yml`, a `pathtools` path scheme — see below), calls `prepare_flight()` (conditional reprojection + `clean_and_tile()`), then loops over a small grid of CSF parameters calling `rasterize_ground()` and writes per-parameter `.tif` files. Ends with a reminder to hand-edit the winning parameter set into `lidar/runs.yml`.
-- `lidar/tuning/02_ground_reference_selection.R` — compares a site's tuned CSF DTMs against orthophoto DEMs and USGS lidar derived DEMs, then (once a `ground_reference` decision is recorded in `runs.yml`) builds the floor-bias-corrected USGS hybrid raster via `build_ground_raster()`.
-- `lidar/tuning/veg_height_check.R` — optional, on-demand diagnostic: validates a candidate ground reference against field-measured vegetation height at ECPs. Not a required gate.
-- `lidar/production/01_ground_raster.R` — thin wrapper around `build_ground_raster()`: once a site/flight's tuning decisions are recorded in `runs.yml`, reproduces its ground raster with no grid search or human judgment.
-- `lidar/production/02_veg_heights.R` — builds the final multi-band vegetation-height-distribution raster, resolving its ground raster via `build_ground_raster()`.
-- `R/clean_and_tile.R` — filter to last return, classify+drop noise via `lidR::sor`, write cleaned tiles. Skips automatically if output tiles already exist.
-- `R/rasterize_ground.R` — classify ground with `csf(class_threshold, cloth_resolution, rigidness)`, then `rasterize_terrain()` with `knnidw` into a single GeoTIFF.
-- `R/prepare_flight.R`, `R/get_run_config.R`, `R/build_ground_raster.R`, `R/build_floor_corrected_ground.R` — shared functions bridging tuning and production; see their roxygen docs.
-- `clean_and_tile()`/`rasterize_ground()` use `lidR::LAScatalog` + `catalog_map()` to process in tiles (`chunk_size`/`chunk_buffer` defaults 200/20 m). The full pipeline is memory-bound, not CPU-bound — be cautious with `future::plan(multisession, workers = N)` (see comments in `lidar/tuning/01_csf_tuning.R`).
-- Output directories: cleaned tiles → `E:/uas_scratch/lidar/<site>/<date>/cleaned_epsg<N>/`; DTMs → `…/ground_rasters_epsg<N>/csf_th<...>_res<...>_rgd<...>_<res>m.tif`. Every scratch/output path is a `pathtools::get_path()` call against `lidar/paths.yml`'s `ground_raster` (and related) templates — no more hardcoded `file.path()`/`paste0()` construction or `[name]`-placeholder substitution.
-- `lidar/runs.yml` — hand-edited, not templated: the single source of truth for each site's `best_csf` per flight and its `ground_reference` decision, read via `get_run_config(site, date)`.
-- `pathtools` (<https://github.com/ethanplunkett/pathtools>) is a non-CRAN dependency the lidar pipeline requires: `remotes::install_github("ethanplunkett/pathtools")`.
-- See `lidar/ARCHITECTURE.md` for the pipeline's stages, functions, and
-  data flow (with a diagram). See `lidar/readme.md` for the dream output
-  (multi-band veg-height-distribution raster), site priorities, and
-  important file-layout notes (2022 LAS files live under `X:/legacy/gdrive/saltmarsh_UAS/…`; 2024+ under `X:/projects/uas/sites/<site>/lidar_point_cloud/…`).
-
-### `logger_recalibration/`
-Separate exploratory scripts by another collaborator for finding common high tides across loggers and producing recalibration diagnostics. Uses the same `R/` helpers (`find_high_tides`, `find_common_high_tides`, `assess_water_logger_errors`, `spatial_plotting`). `recalibration_report.Rmd` (per-site/deployment, parameterized via `pathtools`) is the canonical per-deployment report; `01_quantify_recalibration.R` batch-runs the same quantification across every site/deployment, writing each deployment's summary to the NAS. Earlier drafts (`readme.Rmd`, `recalibrate_sites.R`, the previous `recalibate_sites.R`) live under `logger_recalibration/old/`.
+Two largely independent pipelines share the `R/` function library:
+`inundation_metrics/` (with its optional `logger_recalibration/`
+precursor) and `lidar/`. See [`README.md`](README.md)'s "Structure"
+section for what each directory does, which scripts call which
+shared functions, and how data flows between them. (Lidar drivers
+split into a tuning half, `lidar/tuning/`, and a production half,
+`lidar/production/` — see `dev/worklog.md`, 2026-09-15, for the split
+and its rationale.)
 
 ## Data conventions
 
