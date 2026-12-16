@@ -163,8 +163,9 @@ at the identified common high tides.
    start <- min(deployments$date_time_deployed, na.rm = TRUE)
    end <-  start + lubridate::make_difftime(2 * 3600 * 24, units = "days")
    
-   p3 <- plot_all_loggers_with_high_tides(calibrated_dir, common_high_tides, 
-                                          start, end, min_depth = min_depth) +
+   p3 <- plot_all_loggers_with_high_tides(calibrated_dir, common_high_tides,
+                                          deployments, start, end,
+                                          min_depth = min_depth) +
       theme(
          axis.title.x = element_blank(), 
          axis.text.x = element_blank(),  

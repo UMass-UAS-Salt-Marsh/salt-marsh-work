@@ -166,14 +166,15 @@ plot_high_tides <- function(selected_files, common_high_tides, deployments, star
 }
 
 plot_all_loggers_with_high_tides <- function(calibrated_dir, common_high_tides,
-                                             start, end, min_depth = 0.1) {
-   
+                                             deployments, start, end,
+                                             min_depth = 0.1) {
 
-   
+
+
    # List CSV files
-   files <- list.files(calibrated_dir, pattern = logger_data_file_pattern, 
+   files <- list.files(calibrated_dir, pattern = logger_data_file_pattern,
                        full.names = TRUE)
-   
+
    data_list <- lapply(files, function(x) {
       tryCatch(process_logger(x, deployments),
                error = function(e) return(NULL))})
