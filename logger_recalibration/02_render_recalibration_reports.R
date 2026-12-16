@@ -48,11 +48,17 @@ for (i in seq_len(nrow(sites))) {
       dir.create(analysis_dir, recursive = TRUE, showWarnings = FALSE)
 
       out_path <- tryCatch({
+         # render()'s default envir = parent.frame() would evaluate
+         # the Rmd in this very loop's environment, letting its
+         # chunks (e.g. the Rmd's own unfiltered `sites` table)
+         # overwrite this script's `sites`/`site`/etc. and corrupt
+         # later iterations -- give it an isolated environment.
          rmarkdown::render(
             input       = rmd,
             params      = list(site = site, date_deployed = date_deployed),
             output_file = "recalibration_report.html",
             output_dir  = analysis_dir,
+            envir       = new.env(parent = globalenv()),
             quiet       = TRUE
          )
       }, error = function(e) {
