@@ -57,7 +57,7 @@ of this repo/plan.
 | PEG  | migrated, both `2023_08_03` and `2025_10_28` — working end to end |
 | RED  | migrated, `2022_09_15` — through Phase 1; not yet Phase 2 |
 | WES  | migrated, both `2022_08_15` and `2025_10_21` — through Phase 1; not yet Phase 2 |
-| ESS  | migrated, `2023_07_07` (as of 2026-12-16) — Phase 1 (recalibration quantify) works end to end; Phase 2 (inundation metrics) blocked, see "Unresolved issues" below |
+| ESS  | migrated, `2023_07_07` (as of 2026-12-16) — working end to end (Phase 1 and Phase 2); deployment sheet's `Date Pulled`/`Time Pulled` trimmed to 7/28/2023 15:00 to cut off a barometric-compensation artifact found that day (originals preserved in `Original Date Pulled`/`Original Time Pulled`) — see `dev/worklog.md`, 2026-12-16 |
 
 See `dev/worklog.md` for the verification history behind this table.
 
