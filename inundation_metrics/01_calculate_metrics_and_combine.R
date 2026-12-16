@@ -12,17 +12,15 @@ invisible(
 pathtools::set_path_scheme("inundation_metrics/paths.yml")
 
 # Read in standard site table with site abbreviation and name. `site`
-# stays the lidar-style lowercase code (matching paths.yml and the
-# sites_data_root layout); `display_site` is the uppercase hydrology
-# code used historically in this pipeline's output.
+# is the lowercase code shared by the lidar and hydrology pipelines
+# (matching paths.yml and the sites_data_root layout); `site_name` is
+# its human-readable full name, used only for messages.
 sites <- readr::read_tsv("inundation_metrics/Data/sites.txt",
                          show_col_types = FALSE) |>
    select(site, site_name)
 
 selected_sites <- c("rr", "oth", "wes", "wel", "peg")
 sites <- sites[match(selected_sites, sites$site), ]
-sites$display_site <- toupper(sites$site)
-sites$display_site[sites$display_site == "RR"] <- "RED"
 
 # A site can have more than one deployment on record (e.g. PEG has
 # both 2023_08_03 and 2025_10_28) -- every deployment found gets
@@ -32,18 +30,17 @@ sites$display_site[sites$display_site == "RR"] <- "RED"
 result <- list()
 for (i in seq_len(nrow(sites))) {
    site <- sites$site[i]
-   display_site <- sites$display_site[i]
    site_name <- sites$site_name[i]
 
    deployment_dates <- list_deployment_dates(site)
    if (length(deployment_dates) == 0) {
-      message("Skipping ", display_site, " (", site_name, "): ",
+      message("Skipping ", site, " (", site_name, "): ",
               "no water-logger deployments found on the NAS yet.")
       next
    }
 
    for (date_deployed in deployment_dates) {
-      message("Processing ", display_site, " (", site_name, "), ",
+      message("Processing ", site, " (", site_name, "), ",
               "deployment ", date_deployed)
 
       im <- tryCatch({
@@ -53,14 +50,14 @@ for (i in seq_len(nrow(sites))) {
          calculate_inundation_metrics(calibrated_dir = calibrated_dir,
                                       deployment_file = deployment_file)
       }, error = function(e) {
-         message("Skipping ", display_site, " deployment ", date_deployed,
+         message("Skipping ", site, " deployment ", date_deployed,
                  ": ", conditionMessage(e))
          NULL
       })
 
       if (is.null(im)) next
 
-      im$Site <- display_site
+      im$Site <- site
       im$deployment_date <- date_deployed
 
       result[[length(result) + 1]] <- im

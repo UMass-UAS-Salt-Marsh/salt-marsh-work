@@ -16,6 +16,98 @@ reading it in full.
 
 ---
 
+## 2026-12-16 — branch five-site-hydrology
+
+### Standardized site codes on lowercase everywhere; fixed stale CLAUDE.md claims
+
+Side plan tracked in `dev/site.md` (separate from the active
+`dev/workplan.md` plan, since it's a cross-cutting rename rather than
+part of the six-site hydrology rollout). Retired the dual-casing site
+code convention documented in `CLAUDE.md`'s "Data conventions"
+section (`rr`/lowercase for lidar vs. `RED`/uppercase for hydrology,
+with an irregular mapping) in favor of the lowercase code everywhere.
+Decisions behind each change are recorded in `dev/site.md`; this
+entry is the implementation record.
+
+- Removed the `display_site <- toupper(site); if (display_site ==
+  "RR") display_site <- "RED"` pattern from
+  `inundation_metrics/01_calculate_metrics_and_combine.R` and
+  `logger_recalibration/01_quantify_recalibration.R` — both now use
+  the lowercase `site` code directly for messages and for the
+  `Site`/`site` column written into their output (`four_sites.Rds`'s
+  `Site` column, each deployment's NAS `recalibration_summary.csv`'s
+  `site` column). Mirrored the same removal in
+  `inundation_metrics/02_hydrology_regression_and_plots.Rmd`'s
+  `sites$Site <- toupper(...)` override.
+- `logger_recalibration/recalibration_report.Rmd`'s equivalent
+  `display_site` turned out to be dead code — assigned but never
+  referenced anywhere else in the file, not even in the report text
+  (`site_name` is what the title actually uses). Deleted it rather
+  than converting it.
+- `git rm`'d three in-repo tracked outputs that carried the old
+  uppercase `Site` values: `inundation_metrics/Data/four_sites.Rds`,
+  `inundation_metrics/Data/Model_Coefficients.csv`, and
+  `inundation_metrics/Data/four_site_hydrology.csv`. The last one was
+  an orphaned artifact found during the audit — not read or written
+  by any current script — so it was stale independent of this rename.
+  Per the user's call: these are reproducible pipeline outputs, so
+  delete rather than regenerate-in-place; don't bother re-running
+  `01_calculate_metrics_and_combine.R`/
+  `02_hydrology_regression_and_plots.Rmd` just for this.
+- Reran `logger_recalibration/01_quantify_recalibration.R` for real
+  (via `Rscript` at `C:/Program Files/R/R-4.5.2/bin/`) against live
+  NAS data to regenerate each deployment's `recalibration_summary.csv`
+  with the lowercase `site` column. All 7 deployments processed
+  (`oth/2022_07_07`, `peg/2023_08_03`, `peg/2025_10_28`,
+  `rr/2022_09_15`, `wel/2022_10_19`, `wes/2022_08_15`,
+  `wes/2025_10_21`); same 6 pre-existing per-logger errors as the last
+  recorded run (missing deployed/pulled time, or calibrated file not
+  processed — all on `peg/2025_10_28`), nothing new. Spot-checked
+  `rr/2022_09_15` and `peg/2025_10_28`'s output files on the NAS to
+  confirm the `site` column now reads lowercase.
+- Moved `logger_recalibration/recalibrate_sites.R` to
+  `logger_recalibration/old/recalibrate_sites.R` via `git mv`, rather
+  than deleting it — matches the repo's existing convention for
+  superseded drafts (`readme.Rmd` and an earlier `recalibate_sites.R`
+  already lived there). Content untouched, so its pre-existing lint
+  issues (trailing whitespace, 3-space indentation inside what should
+  be 0-indent top level, long lines) were left alone per `CLAUDE.md`'s
+  "don't lint files this commit didn't touch" rule — this was a
+  relocation, not an edit.
+- Left `inundation_metrics/Data/{RED,OTH,WES,WEL}/` (the repo-
+  committed per-site directories predating the NAS migration)
+  untouched — they're already on `dev/workplan.md`'s deferred-removal
+  list, so renaming them now would be churn for directories already
+  headed for deletion.
+- Updated `inundation_metrics/paths.yml`'s parameter-declarations
+  comment to drop the stale RED/rr mapping reference.
+- Updated `CLAUDE.md`:
+  - "Data conventions": states the single lowercase convention,
+    drops the RED/rr mapping language.
+  - "Repository nature": fixed a stale claim that there's no
+    `DESCRIPTION`/`NAMESPACE` and the repo isn't a package — both
+    files exist now per `README.md`'s "In transition to becoming
+    that package" section.
+  - Inundation-metrics pipeline description: was still "four sites
+    (RED, OTH, WES, WEL)"; now names the five currently-migrated
+    lowercase codes with `ess` noted as pending.
+  - `logger_recalibration/` section: updated now that
+    `recalibrate_sites.R` has moved to `old/` and is no longer
+    "intentionally redundant" alongside the canonical Rmd; clarified
+    that `01_quantify_recalibration.R` batch-runs the same
+    quantification across sites rather than driving the Rmd itself.
+- Verified no regressions: `testthat::test_dir("tests/testthat")`
+  (with `tidyverse` attached) — 21 passing, no change, since no test
+  referenced the uppercase codes. `lintr::lint()` on both changed
+  `.R` files (`01_calculate_metrics_and_combine.R`,
+  `01_quantify_recalibration.R`) — no hits on either.
+- Out of scope / unresolved: the lidar scratch drive
+  (`E:/uas_scratch/...`) isn't accessible from this session. No
+  uppercase site-code usage was found in the lidar pipeline during
+  the audit (it already used lowercase codes per the old convention),
+  so nothing specific is flagged as broken there, but this couldn't
+  be independently verified.
+
 ## 2026-12-15 — branch five-site-hydrology
 
 ### `uncalibrated` renamed to `raw` on the NAS; second WES deployment migrated mid-session

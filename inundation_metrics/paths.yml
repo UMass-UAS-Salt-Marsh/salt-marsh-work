@@ -63,12 +63,12 @@ paths:
 # ---------------------------------------------------------------------
 # Parameter declarations
 # ---------------------------------------------------------------------
-# `site` uses the lidar-style lowercase codes, since that's the
-# on-disk convention under sites_data_root (not the uppercase
-# hydrology display codes in inundation_metrics/Data/sites.txt --
-# see CLAUDE.md "Data conventions" for the RED/rr-style mapping).
-# `date_deployed` is declared but left unconstrained (discovered on
-# disk, not enumerated here -- see note above).
+# `site` uses the lowercase codes shared by the lidar and hydrology
+# pipelines, matching both the on-disk convention under
+# sites_data_root and the `site` column in
+# inundation_metrics/Data/sites.txt -- see CLAUDE.md "Data
+# conventions". `date_deployed` is declared but left unconstrained
+# (discovered on disk, not enumerated here -- see note above).
 parameters:
   site: [rr, oth, wel, peg, wes]
   date_deployed:

@@ -18,9 +18,6 @@ data <- readr::read_rds("inundation_metrics/Data/four_sites.Rds")
 sites <- readr::read_tsv("inundation_metrics/Data/sites.txt", show_col_types = FALSE) |>
   select(Site = "site", "site_name")
 
-sites$Site <- toupper(sites$Site)
-sites$Site[sites$Site == "RR"] <- "RED"
-
 data <- left_join(data, sites, by = "Site")
 
 sites <- sites[sites$Site %in% data$Site, ]

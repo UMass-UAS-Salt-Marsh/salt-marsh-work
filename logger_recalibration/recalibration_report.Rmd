@@ -46,15 +46,13 @@ pathtools::set_path_scheme("inundation_metrics/paths.yml")
 sites <- readr::read_tsv("inundation_metrics/Data/sites.txt", show_col_types = FALSE) |>
    select(site, site_name)
 
-# `site` is the lidar-style lowercase code (matching paths.yml and the
-# sites_data_root layout, e.g. "wel", "rr"); `display_site` is the
-# uppercase hydrology code used historically in this report's text.
+# `site` is the lowercase code shared by the lidar and hydrology
+# pipelines (matching paths.yml and the sites_data_root layout, e.g.
+# "wel", "rr"); `site_name` is its human-readable full name, used in
+# this report's title.
 stopifnot(is.character(site), length(site) == 1)
 site <- tolower(site)
 stopifnot(site %in% sites$site)
-
-display_site <- toupper(site)
-if (display_site == "RR") display_site <- "RED"
 
 site_name <- sites$site_name[sites$site == site]
 min_depth <- 0.1
