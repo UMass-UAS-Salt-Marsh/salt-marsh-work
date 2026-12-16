@@ -18,6 +18,7 @@
 
 import(VulnToolkit)
 import(dplyr)
+import(dygraphs)
 import(ggplot2)
 import(leaflet)
 import(lidR)
@@ -31,5 +32,6 @@ importFrom(pracma, findpeaks)
 importFrom(readr, read_csv)
 importFrom(readxl, cell_limits, read_excel)
 importFrom(stats, coef, median, na.omit, quantile, sd, setNames)
+importFrom(xts, xts)
 
 exportPattern("^[^\\.]")

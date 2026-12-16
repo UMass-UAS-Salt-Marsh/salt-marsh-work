@@ -32,7 +32,8 @@ test_that("assess_water_logger_errors() computes ratio as abs(mean)/sd", {
    # logger A: mean_wse_diff = -0.75, sd_wse_diff = sqrt(0.125)
    expected_ratio <- abs(-0.75) / sqrt(0.125)
 
-   result_a <- result[result$serial == "11111111", ]
+   summary <- result$summary
+   result_a <- summary[summary$serial == "11111111", ]
    expect_equal(result_a$mean_wse_diff, -0.75)
    expect_equal(result_a$sd_wse_diff, sqrt(0.125))
    expect_equal(result_a$ratio, expected_ratio)
@@ -40,4 +41,10 @@ test_that("assess_water_logger_errors() computes ratio as abs(mean)/sd", {
    # The old formula (abs(sd / mean)) would have given the reciprocal --
    # confirm we're not accidentally back to it.
    expect_false(isTRUE(all.equal(result_a$ratio, 1 / expected_ratio)))
+
+   # Per-tide consensus: one row per common high tide, across loggers.
+   consensus <- result$consensus
+   expect_equal(nrow(consensus), 2)
+   expect_equal(consensus$mean_wse, c(11, 11.5))
+   expect_equal(consensus$sd_wse, c(sd(c(10, 12)), sd(c(11, 12))))
 })

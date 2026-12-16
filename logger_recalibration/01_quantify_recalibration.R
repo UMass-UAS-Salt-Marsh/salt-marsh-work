@@ -51,7 +51,7 @@ for (i in seq_len(nrow(sites))) {
       message("Processing ", site, " (", site_name, "), ",
               "deployment ", date_deployed)
 
-      spatial <- tryCatch({
+      out <- tryCatch({
          calibrated_dir <- pathtools::get_path("calibrated_dir", site = site,
                                                date_deployed = date_deployed)
          deployment_file <- resolve_deployment_file(site, date_deployed)
@@ -60,20 +60,35 @@ for (i in seq_len(nrow(sites))) {
 
          tides <- find_common_high_tides(calibrated_dir, deployments,
                                          min_depth = min_depth)
-         d <- assess_water_logger_errors(calibrated_dir, deployments,
-                                         tides$common_high_tides,
-                                         min_depth = min_depth)
-         prep_spatial_data(d, deployments)
+         results <- assess_water_logger_errors(calibrated_dir, deployments,
+                                               tides$common_high_tides,
+                                               min_depth = min_depth)
+
+         consensus <- results$consensus
+         # Marks official high tides, as opposed to the +/-2 10-minute
+         # padding points find_common_high_tides() adds around each --
+         # lets a per-logger drill-down report overlay only the
+         # official tide instants without re-deriving them.
+         consensus$is_official <- consensus$date_time %in%
+            tides$official_common_high_tides_clean
+
+         list(spatial = prep_spatial_data(results$summary, deployments),
+              consensus = consensus)
       }, error = function(e) {
          message("Skipping ", site, " deployment ", date_deployed,
                  ": ", conditionMessage(e))
          NULL
       })
 
-      if (is.null(spatial)) next
+      if (is.null(out)) next
+
+      spatial <- out$spatial
+      consensus <- out$consensus
 
       spatial$site <- site
       spatial$deployment_date <- date_deployed
+      consensus$site <- site
+      consensus$deployment_date <- date_deployed
 
       # Written per deployment, on the NAS, near the source data --
       # not combined across deployments, not committed to the repo
@@ -84,6 +99,10 @@ for (i in seq_len(nrow(sites))) {
       readr::write_csv(
          spatial,
          file.path(analysis_dir, "recalibration_summary.csv")
+      )
+      readr::write_csv(
+         consensus,
+         file.path(analysis_dir, "recalibration_consensus.csv")
       )
 
       result[[length(result) + 1]] <- spatial

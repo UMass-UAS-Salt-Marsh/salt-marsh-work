@@ -13,7 +13,13 @@ logger_data_file_pattern <- "^[[:digit:]]+.*\\.(xlsx|csv)$"
 #' @param min_depth Numeric. Minimum valid depth (meters) (default = 0.1)
 #' @param min_count Minimum number of observations above `min_depth` required
 #' to include in calibration.
-#' @return A data frame combining water surface elevation and logger stats for all valid files.
+#' @return A list with two elements: `summary`, a data frame of
+#'    per-logger water surface elevation stats for all valid files,
+#'    and `consensus`, a data frame with one row per common high
+#'    tide giving the across-logger `mean_wse`/`sd_wse` at that
+#'    `date_time` (used by the per-logger drill-down report to
+#'    compute a single logger's difference from the consensus
+#'    without re-reading every other logger's file).
 #' @export
 assess_water_logger_errors <- function(calibrated_dir, deployments, 
                                        common_high_tides, min_depth  = 0.1) {
@@ -83,8 +89,15 @@ assess_water_logger_errors <- function(calibrated_dir, deployments,
          difference_wse = water_surface_elevation - mean_wse
       ) %>%
       ungroup()
-   
-   logger_data <- data |> 
+
+   # Per-tide consensus (across all loggers), for the per-logger
+   # drill-down report to compare a single logger against without
+   # re-reading every other logger's file.
+   consensus <- data |>
+      distinct(date_time, mean_wse, sd_wse) |>
+      arrange(date_time)
+
+   logger_data <- data |>
       group_by(serial) |>
       summarize(
          mean_wse_diff = mean(difference_wse, na.rm = TRUE),
@@ -129,8 +142,8 @@ assess_water_logger_errors <- function(calibrated_dir, deployments,
       cat("Errors:\n")
       print(problems)
    }
-   
-   
-   
-   return(data)
+
+
+
+   return(list(summary = data, consensus = consensus))
 }

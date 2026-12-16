@@ -1,0 +1,196 @@
+---
+title: "Water Logger Detail"
+output: html_document
+date: "2026-12-16"
+params:
+   site: "wel"
+   date_deployed: "2022_10_19"
+   serial: "20358395"
+---
+
+
+```{r setup, include=FALSE, cache=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+library(dplyr)
+library(readr)
+library(lubridate)
+library(tidyverse)
+library(readr)
+library(readxl)
+library(VulnToolkit)
+library(purrr)
+library(pracma) # This is used to find peaks accurately
+library(ggplot2) # This is to plot data
+library(dygraphs) # This is to plot the zoomable full-deployment series
+library(xts)
+library(htmltools)
+library(sf)
+
+root.dir <- here::here()
+knitr::opts_knit$set(root.dir = root.dir)
+
+# Convert params list to objects
+for(n in names(params))
+   assign(n, params[[n]])
+
+```
+
+```{r more setup, include=FALSE}
+
+
+# Source all R files in /R
+a <- list.files("R/", pattern = "\\.[Rr]$", full.names = TRUE) |>
+   lapply(source)
+
+pathtools::set_path_scheme("inundation_metrics/paths.yml")
+
+sites <- readr::read_tsv("inundation_metrics/Data/sites.txt", show_col_types = FALSE) |>
+   select(site, site_name)
+
+# `site` is the lowercase code shared by the lidar and hydrology
+# pipelines (matching paths.yml and the sites_data_root layout, e.g.
+# "wel", "rr"); `site_name` is its human-readable full name, used in
+# this report's title.
+stopifnot(is.character(site), length(site) == 1)
+site <- tolower(site)
+stopifnot(site %in% sites$site)
+
+site_name <- sites$site_name[sites$site == site]
+min_depth <- 0.1
+serial <- as.character(serial)
+
+# Canonical logger-type lookup, see inundation_metrics/Data/types.txt
+# and canonicalize_logger_type().
+type_synonyms <- readr::read_tsv("inundation_metrics/Data/type_synonyms.txt",
+                                 show_col_types = FALSE)
+```
+
+
+```{r process data, include=FALSE}
+calibrated_dir <- pathtools::get_path("calibrated_dir", site = site,
+                                      date_deployed = date_deployed)
+deployment_file <- resolve_deployment_file(site, date_deployed)
+
+deployments <- read_water_logger_deployments(deployment_file, type_synonyms)
+deployments$serial <- as.character(deployments$serial)
+
+# Both files are written by 01_quantify_recalibration.R -- read them
+# rather than recomputing assess_water_logger_errors() here. See
+# recalibration_report.Rmd for the same pattern.
+analysis_dir <- pathtools::get_path("analysis_dir", site = site,
+                                    date_deployed = date_deployed)
+summary_file <- file.path(analysis_dir, "recalibration_summary.csv")
+consensus_file <- file.path(analysis_dir, "recalibration_consensus.csv")
+
+if (!file.exists(summary_file) || !file.exists(consensus_file)) {
+   stop("recalibration_summary.csv/recalibration_consensus.csv not found ",
+       "in ", analysis_dir, ". Run ",
+       "logger_recalibration/01_quantify_recalibration.R for this ",
+       "site/deployment first.")
+}
+
+spatial <- readr::read_csv(summary_file, show_col_types = FALSE,
+                           col_types = readr::cols(serial = readr::col_character()))
+consensus <- readr::read_csv(consensus_file, show_col_types = FALSE)
+
+if (!serial %in% spatial$serial) {
+   stop("Serial ", serial, " not found in recalibration_summary.csv for ",
+       site, "/", date_deployed, " -- check for typos, or it may have ",
+       "been excluded as Baro or via the deployment file's Exclude ",
+       "column.")
+}
+logger_summary <- spatial[spatial$serial == serial, ]
+
+if (!serial %in% deployments$serial) {
+   stop("Serial ", serial, " not found in the deployments table for ",
+       site, "/", date_deployed, ".")
+}
+logger_deployment <- deployments[deployments$serial == serial, ]
+
+# Match this logger's own calibrated file, same convention
+# find_common_high_tides()/assess_water_logger_errors() use: the
+# serial is the leading 8 characters of the file's basename.
+calibrated_files <- list.files(calibrated_dir,
+                               pattern = logger_data_file_pattern,
+                               full.names = TRUE)
+matched_files <- calibrated_files[
+   substring(basename(calibrated_files), 1, 8) == serial
+]
+if (length(matched_files) != 1) {
+   stop("Expected exactly one calibrated file for serial ", serial,
+       " in ", calibrated_dir, "; found ", length(matched_files), ".")
+}
+logger_file <- matched_files
+
+# Full, unwindowed record for the zoomable plot.
+full_series <- process_logger(logger_file, deployments)
+
+# This logger's water surface elevation at the same instants the
+# saved consensus covers -- no need to rerun find_common_high_tides(),
+# since consensus$date_time already *is* the common-high-tide set
+# (every logger's tide-matched data lands only at those times).
+tide_series <- calculate_water_surface_elevation(logger_file,
+                                                  consensus$date_time,
+                                                  deployments)
+
+detail <- tide_series |>
+   select(date_time, depth, water_surface_elevation) |>
+   left_join(consensus, by = "date_time") |>
+   mutate(difference_wse = water_surface_elevation - mean_wse,
+          n_sd = difference_wse / sd_wse) |>
+   arrange(date_time)
+
+official_high_tides <- consensus$date_time[consensus$is_official]
+```
+
+## `r site_name`: logger `r serial`
+
+Type: `r logger_deployment$type`
+Elevation: `r signif(logger_deployment$elevation, 4)`
+Deployed: `r logger_deployment$date_time_deployed` -- Pulled: `r logger_deployment$date_time_pulled`
+
+Mean difference: `r signif(logger_summary$mean_wse_diff, 3)`
+SD of difference: `r signif(logger_summary$sd_wse_diff, 3)`
+Ratio (abs(mean)/SD): `r signif(logger_summary$ratio, 3)`
+Common high tides used: `r logger_summary$n`
+
+### Full deployment depth record (zoomable)
+
+Drag on the bottom strip to zoom into a time range; double-click to
+reset. Red vertical lines mark official common high tides; the blue
+line is the minimum depth (`r min_depth` m) required for a reading to
+count toward the calibration stats.
+
+```{r full series, echo = FALSE}
+plot_logger_dygraph(full_series, official_high_tides, min_depth = min_depth)
+```
+
+### Difference from consensus over time
+
+This logger's water surface elevation minus the across-logger
+consensus, at each common high tide -- look for drift, a sudden step
+change, or isolated outliers that the aggregated mean/SD above can't
+show.
+
+```{r difference plot, echo = FALSE}
+ggplot(detail, aes(x = date_time, y = difference_wse)) +
+   geom_hline(yintercept = 0, color = "grey50") +
+   geom_line(alpha = 0.3) +
+   geom_point() +
+   labs(title = "Difference from consensus water surface elevation",
+        x = "Time", y = "Difference from consensus (m)") +
+   theme_minimal()
+```
+
+### Detail
+
+```{r detail table, echo = FALSE}
+detail |>
+   mutate(across(c(depth, water_surface_elevation, mean_wse, sd_wse,
+                   difference_wse, n_sd),
+                 ~round(.x, 4))) |>
+   select(date_time, depth, water_surface_elevation, mean_wse, sd_wse,
+          difference_wse, n_sd) |>
+   knitr::kable()
+```

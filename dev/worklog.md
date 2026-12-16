@@ -18,6 +18,71 @@ reading it in full.
 
 ## 2026-12-16 — branch five-site-hydrology
 
+### Implemented the per-logger drill-down report
+
+Implemented `dev/logger_report.md`'s plan (see that file for the
+full design discussion/rationale) for investigating anomalies the
+recalibration report flags in a specific logger. Summary of what
+landed, by file:
+
+- **`R/assess_water_logger_errors.R`**: now returns
+  `list(summary = ..., consensus = ...)` instead of a bare data
+  frame. `consensus` is the per-common-high-tide across-logger
+  `mean_wse`/`sd_wse` that was already being computed internally
+  (via `group_by(date_time)`) and then discarded once collapsed to
+  the per-serial summary -- persisting it lets a per-logger report
+  compare one logger against the consensus without re-reading every
+  other logger's file. Updated the roxygen `@return` accordingly.
+- **`tests/testthat/test-assess_water_logger_errors.R`**: updated for
+  the new `list` return shape (`result$summary`, `result$consensus`);
+  added an assertion on `consensus`'s 2 rows/values for the existing
+  2-high-tide fixture.
+- **`logger_recalibration/01_quantify_recalibration.R`**: unpacks the
+  new return shape, tags `consensus` with `site`/`deployment_date`
+  (matching `spatial`), adds an `is_official` logical column
+  (`consensus$date_time %in% tides$official_common_high_tides_clean`
+  -- `tides` already computes this via `find_common_high_tides()`,
+  it just wasn't used downstream before), and writes it to a new
+  `recalibration_consensus.csv` alongside `recalibration_summary.csv`.
+- **`R/plot_logger_dygraph.R`** (new): builds a zoomable
+  `dygraphs::dygraph()` of one logger's full, unwindowed depth
+  record, with `dyRangeSelector()` for drag-to-zoom, a `dyLimit()`
+  line at `min_depth`, and one `dyEvent()` per *official* high tide
+  (not the +/-2 padding points around each, which would clutter the
+  overlay). Added `dygraphs`/`xts` to `DESCRIPTION`'s `Imports:` and
+  `import(dygraphs)`/`importFrom(xts, xts)` to `NAMESPACE`, matching
+  how `leaflet` (the other htmlwidget-using plot function) is
+  declared there.
+- **`logger_recalibration/logger_detail_report.Rmd`** (new):
+  parameterized by `site`/`date_deployed`/`serial`. Reads
+  `recalibration_summary.csv` and the new `recalibration_consensus.csv`
+  (erroring with a message pointing at `01` if either is missing,
+  same pattern as `recalibration_report.Rmd`), finds the one
+  calibrated file matching `serial`, and shows: a header with the
+  logger's type/elevation/deployed-pulled window/summary stats, the
+  `dygraphs` full-record plot, a ggplot of this logger's
+  difference-from-consensus at each common high tide (computed on
+  the fly via `calculate_water_surface_elevation(file, consensus$date_time, deployments)`
+  joined to `consensus` -- no need to rerun
+  `find_common_high_tides()`, since `consensus$date_time` already
+  *is* the common-high-tide set), and a detail table.
+- **`logger_recalibration/render_logger_detail.R`** (new): ad hoc
+  (unnumbered, not part of the `01`/`02` batch sequence) driver with
+  `site`/`date_deployed`/`serial` as variables to edit, rendering to
+  `{analysis_dir}/logger_detail_<serial>.html`.
+
+Verified: `lintr::lint()` clean (no new hits) on all changed/new `.R`
+files; full suite passes (49/49, `tidyverse` attached). Re-ran
+`01_quantify_recalibration.R` for all 6 sites/8 deployments -- same
+pre-existing error counts as before (nothing new), confirmed
+`recalibration_consensus.csv` appears in every `analysis_dir` (e.g.
+`wel/2022_10_19`: 316 rows, 63 `TRUE`/252 `FALSE` on `is_official`).
+Rendered `logger_detail_report.Rmd` for a real logger
+(`wel`/`2022_10_19`, serial `20358395`) via `render_logger_detail.R`
+-- knitted clean, produced a 1.4 MB HTML with the `dygraphs` widget
+embedded (confirmed via grep) and header stats matching the summary
+CSV (mean diff -0.0445, SD 0.027, type Creek, elevation 0.864).
+
 ### Added a Type column, reversed the Ratio formula, and fixed the "all loggers" plot's x-axis range
 
 Three changes requested by the user to the recalibration report's

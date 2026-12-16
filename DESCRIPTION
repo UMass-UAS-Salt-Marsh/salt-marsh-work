@@ -16,6 +16,7 @@ Depends:
     R (>= 4.1)
 Imports:
     dplyr,
+    dygraphs,
     future,
     ggplot2,
     grDevices,
@@ -39,6 +40,7 @@ Imports:
     utils,
     VulnToolkit,
     whitebox,
+    xts,
     yaml
 Suggests:
     here,
