@@ -2,7 +2,8 @@ test_that("prep_spatial_data() joins lon/lat using singular easting/northing", {
    deployments <- tibble::tibble(
       serial = c("1", "2"),
       easting = c(413682.3, 413700.1),
-      northing = c(4613715.8, 4613720.2)
+      northing = c(4613715.8, 4613720.2),
+      type = c("Plat", "Edge")
    )
    selected_data <- tibble::tibble(
       serial = c("1", "1", "2", "2"),
@@ -14,6 +15,9 @@ test_that("prep_spatial_data() joins lon/lat using singular easting/northing", {
 
    d <- prep_spatial_data(selected_data, deployments)
 
-   expect_true(all(c("lon", "lat", "easting", "northing") %in% names(d)))
+   expect_true(all(c("lon", "lat", "easting", "northing", "type") %in%
+                      names(d)))
    expect_equal(sort(d$serial), c("1", "2"))
+   expect_equal(d$type[d$serial == "1"], "Plat")
+   expect_equal(d$type[d$serial == "2"], "Edge")
 })

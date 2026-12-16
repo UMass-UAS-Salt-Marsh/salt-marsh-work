@@ -92,7 +92,10 @@ assess_water_logger_errors <- function(calibrated_dir, deployments,
          n = n()
       ) |>
       mutate(
-         ratio = abs(sd_wse_diff / mean_wse_diff)
+         # abs(mean difference) in SD units -- large values mean the
+         # difference is big relative to its own spread (more likely a
+         # real, systematic offset); small values mean it's noise-sized.
+         ratio = abs(mean_wse_diff / sd_wse_diff)
       )
       
    

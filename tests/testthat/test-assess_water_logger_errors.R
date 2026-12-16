@@ -1,0 +1,43 @@
+test_that("assess_water_logger_errors() computes ratio as abs(mean)/sd", {
+   # process_logger() requires >= 10 observations in the deployment
+   # window, so pad with 8 extra timestamps beyond the 2 we designate
+   # as the common high tides -- their depths don't matter, since
+   # calculate_water_surface_elevation() filters down to only the
+   # common-high-tide timestamps before assess_water_logger_errors()
+   # ever looks at depth.
+   times <- seq(as.POSIXct("2023-01-01 00:00:00", tz = "UTC"),
+                by = "10 min", length.out = 10)
+   common_high_tides <- times[1:2]
+
+   # Logger A: water surface elevation at the 2 high tides =
+   # elevation + depth = c(10, 11). Logger B: c(12, 12).
+   path_a <- make_logger_csv("11111111", times, depths = c(1, 2, rep(1, 8)))
+   path_b <- make_logger_csv("22222222", times, depths = c(1, 1, rep(1, 8)))
+   on.exit(unlink(c(path_a, path_b)))
+
+   deployments <- tibble::tibble(
+      serial = c("11111111", "22222222"),
+      date_time_deployed = as.POSIXct("2022-12-31 23:55:00", tz = "UTC"),
+      date_time_pulled = as.POSIXct("2023-01-01 04:00:00", tz = "UTC"),
+      elevation = c(9, 11),
+      type = c("Plat", "Plat")
+   )
+
+   result <- assess_water_logger_errors(dirname(path_a), deployments,
+                                        common_high_tides, min_depth = 0.1)
+
+   # Per-time-step differences from the mean:
+   # t1: wse = (10, 12), mean = 11 -> diff = (-1, 1)
+   # t2: wse = (11, 12), mean = 11.5 -> diff = (-0.5, 0.5)
+   # logger A: mean_wse_diff = -0.75, sd_wse_diff = sqrt(0.125)
+   expected_ratio <- abs(-0.75) / sqrt(0.125)
+
+   result_a <- result[result$serial == "11111111", ]
+   expect_equal(result_a$mean_wse_diff, -0.75)
+   expect_equal(result_a$sd_wse_diff, sqrt(0.125))
+   expect_equal(result_a$ratio, expected_ratio)
+
+   # The old formula (abs(sd / mean)) would have given the reciprocal --
+   # confirm we're not accidentally back to it.
+   expect_false(isTRUE(all.equal(result_a$ratio, 1 / expected_ratio)))
+})

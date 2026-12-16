@@ -18,6 +18,58 @@ reading it in full.
 
 ## 2026-12-16 — branch five-site-hydrology
 
+### Added a Type column, reversed the Ratio formula, and fixed the "all loggers" plot's x-axis range
+
+Three changes requested by the user to the recalibration report's
+final table and its "All Logger Depths" plot:
+
+1. **Type column**: `prep_spatial_data()` (`R/spatial_plotting.R`)
+   now carries `deployments$type` through into its output (alongside
+   `lon`/`lat`/`easting`/`northing`), so it lands in
+   `recalibration_summary.csv` via `01_quantify_recalibration.R` and
+   shows up automatically in the report's final table -- no Rmd
+   change needed since that table displays the whole `spatial` object.
+2. **Ratio formula reversed**: `assess_water_logger_errors()`
+   (`R/assess_water_logger_errors.R`) computed
+   `ratio = abs(sd_wse_diff / mean_wse_diff)`; changed to
+   `abs(mean_wse_diff / sd_wse_diff)` per the user's request, to
+   express the magnitude of the mean difference in SD units (a large
+   ratio now means a strong, low-noise systematic offset; the old
+   formula had this backwards -- a perfectly consistent offset with
+   zero spread gave a ratio of exactly 0).
+3. **x-axis range fix**: `plot_all_loggers_with_high_tides()`
+   (`R/spatial_plotting.R`) builds `high_tides_df` for the red
+   `geom_vline()` marks from the *entire* deployment's
+   `common_high_tides`, not the `start`/`end`-windowed subset `data`
+   is filtered to -- ggplot's panel x-range is the union of all
+   layers' data, so the vlines stretched the x axis out to the full
+   deployment even though only a 2-day window of logger depths was
+   plotted. Filtered `high_tides_df` to the same `start`/`end` window.
+   Also fixed an adjacent pre-existing copy-paste bug in the same
+   function: the `end`-side filter on `data` checked
+   `!is.null(start)` instead of `!is.null(end)` (harmless today since
+   both are always passed together, but wrong).
+
+Added `tests/testthat/test-assess_water_logger_errors.R` (new file)
+covering the ratio formula with a 2-logger, 2-high-tide fixture (10
+total readings per logger, padding past `process_logger()`'s 10-
+observation minimum) -- asserts the new value and that it's not the
+old formula's reciprocal. Updated `test-spatial_plotting.R`'s
+`prep_spatial_data()` fixture to include a `type` column and assert
+it's carried through. `lintr::lint()` clean (no new hits) on both
+changed `.R` files and the new test file; full suite passes (46/46).
+
+Re-ran `01_quantify_recalibration.R` for all 6 sites/8 deployments to
+regenerate every `recalibration_summary.csv` with the new `type`
+column and `ratio` formula -- same per-deployment logger
+counts/errors as before (all pre-existing and already documented in
+this file's "Unresolved issues", e.g. OTH's count mismatch, PEG
+`2025_10_28`'s missing-date rows -- nothing new). Spot-checked
+`wel/2022_10_19`'s CSV: `type` populated (e.g. "Creek"), `ratio`
+matches `abs(mean_wse_diff/sd_wse_diff)`. Re-ran
+`02_render_recalibration_reports.R` -- all 8 deployments rendered
+`recalibration_report.html` cleanly.
+
 ### Committed the simplified report + rendered it for all 6 sites, found and fixed two more bugs
 
 Committed the recalibration-report simplification (see sub-heading

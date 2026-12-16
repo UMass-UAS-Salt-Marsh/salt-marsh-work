@@ -24,6 +24,7 @@ prep_spatial_data <- function(selected_data, deployments = NULL) {
    latlon$serial <- deployments$serial
    latlon$easting <- deployments$easting
    latlon$northing <- deployments$northing
+   latlon$type <- deployments$type
 
    d <- left_join(d, latlon, join_by(serial == serial))
 
@@ -184,15 +185,24 @@ plot_all_loggers_with_high_tides <- function(calibrated_dir, common_high_tides,
    
    if(!is.null(start))
       data <- filter(data, date_time > start)
-   
-   if(!is.null(start))
+
+   if(!is.null(end))
       data <- filter(data, date_time < end)
-   
-   
-   # Convert common high tides to POSIXct if needed
+
+
+   # Convert common high tides to POSIXct if needed, and restrict to
+   # the same start/end window as `data` -- otherwise geom_vline's own
+   # data would stretch the x axis out to the full common-high-tide
+   # range even though the logger depths being plotted are windowed.
    high_tides_df <- data.frame(
       date_time = as.POSIXct(common_high_tides, origin="1970-01-01", tz="America/New_York")
    )
+
+   if(!is.null(start))
+      high_tides_df <- filter(high_tides_df, date_time > start)
+
+   if(!is.null(end))
+      high_tides_df <- filter(high_tides_df, date_time < end)
    
    # Plot
    p3 <- ggplot(data, aes(x = date_time, y = depth)) +
