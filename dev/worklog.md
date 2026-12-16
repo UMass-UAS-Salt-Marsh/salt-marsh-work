@@ -18,6 +18,30 @@ reading it in full.
 
 ## 2026-12-16 — branch five-site-hydrology
 
+### Two more stale "not a package" claims found in CLAUDE.md, fixed
+
+Follow-up to the entry below — the user spotted that the "Repository
+nature" fix hadn't caught every stale reference to the repo not being
+a package. Two more:
+
+- "Testing" section opened with "A `tests/testthat/` directory exists
+  even though this isn't a package" — dropped the clause; it reads
+  fine as a plain statement now that `DESCRIPTION`/`NAMESPACE` exist.
+- The roxygen-docs style bullet justified itself with "even though
+  the repo isn't a package — preserve this so the eventual package
+  migration is cheap," and separately said `Roxygen: list(markdown =
+  TRUE)` would be enabled in `DESCRIPTION` "when the package migration
+  happens." Both were stale: `DESCRIPTION` already has `Roxygen:
+  list(markdown = TRUE)` set. Reworded to reflect the in-transition
+  state — `NAMESPACE` is still hand-edited rather than
+  `roxygenise()`-generated, so the roxygen comments are written as if
+  `roxygenise()` will someday regenerate it from them.
+
+Did not touch `NAMESPACE`'s own header comment, which has similar
+"why this repo isn't a formal package, see CLAUDE.md" phrasing — not
+asked for this round, and it still points at an accurate target
+(`CLAUDE.md` does explain the in-transition state now).
+
 ### Standardized site codes on lowercase everywhere; fixed stale CLAUDE.md claims
 
 Side plan tracked in `dev/site.md` (separate from the active
