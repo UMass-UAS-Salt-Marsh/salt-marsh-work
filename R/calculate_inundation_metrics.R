@@ -108,7 +108,7 @@ calculate_inundation_metrics <- function(calibrated_dir, deployment_file,
       serial_number <- basename(file) |> substring(1, 8)
 
       a <- tryCatch({
-         data <- read_water_logger_data(file, deployments)
+         data <- process_logger(file, deployments)
       },
       error = function(e) e)
 

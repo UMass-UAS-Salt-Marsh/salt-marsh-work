@@ -116,7 +116,8 @@ plot_logger_error <- function(selected_data, spatial_file_path, deployments) {
 # Function to plot common high tides for selected files
 plot_high_tides <- function(selected_files, common_high_tides, deployments, start = NULL, end = NULL) {
    # Read in and clean raw data
-   data_list <- lapply(selected_files, function(x) read_water_logger_data(x, deployments))
+   data_list <- lapply(selected_files,
+                       function(x) process_logger(x, deployments))
    data <- bind_rows(data_list)
    
    if(!is.null(start))
@@ -171,7 +172,7 @@ plot_all_loggers_with_high_tides <- function(calibrated_dir, common_high_tides,
                        full.names = TRUE)
    
    data_list <- lapply(files, function(x) {
-      tryCatch(read_water_logger_data(x, deployments),
+      tryCatch(process_logger(x, deployments),
                error = function(e) return(NULL))})
    
    

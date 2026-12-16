@@ -64,9 +64,12 @@ Required data is included in the git repository.
   table (`Model_Coefficients.csv`).
 * Key shared functions: `calculate_inundation_metrics()`
   (orchestrator),
-  `read_water_logger_data()` (handles header serial-number check,
-  text-date recovery, and the various depth column names —
-  `sensor_depth`, `sensor_depth_brackish`),
+  `read_logger()` (reads one calibrated file, standardizing column
+  names and the various depth column names — `sensor_depth`,
+  `sensor_depth_brackish`, `water_level` — to `depth`; handles header
+  serial-number check and text-date recovery) and `process_logger()`
+  (calls `read_logger()`, then restricts the result to the logger's
+  deployment window),
   `read_water_logger_deployments()` (handles both `Serial` and
   `Serial #`, and both `dmy` and `mdy` date formats encountered
   across sites).

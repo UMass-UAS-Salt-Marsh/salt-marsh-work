@@ -34,7 +34,7 @@ find_common_high_tides <- function(calibrated_dir, deployments, min_depth,
    # Step 3: match by serial number at the start of filename (the
    # rest of the basename -- "_cal", "_calSalt", "_Baro_cal", etc. --
    # isn't standardized across deployments, so match on the leading
-   # serial only, same as read_water_logger_data() does)
+   # serial only, same as read_logger()/process_logger() do)
    selected_files <- files[substring(basename(files), 1, 8) %in%
                               lowest_serials]
 

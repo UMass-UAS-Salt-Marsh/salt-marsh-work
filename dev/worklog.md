@@ -18,6 +18,59 @@ reading it in full.
 
 ## 2026-12-16 — branch five-site-hydrology
 
+### Split `read_water_logger_data()` into `read_logger()` + `process_logger()`
+
+User wants to QC the raw calibrated logger files directly without
+fighting HOBOware's awkward export headers, but without any of the
+pipeline's filtering/cleanup hiding what's actually in the file.
+Refactored the single function into two:
+
+- `R/read_logger.R` (new): pure read of one calibrated file (csv or
+  xlsx). Standardizes column names (lowercase, blanks to `_`, strips
+  commas/periods) and renames whichever depth-measurement column is
+  present (`sensor_depth`, `sensor_depth_brackish`, `water_level`) to
+  canonical `depth` -- per the user, full column standardization
+  including the depth rename belongs here. Keeps the header
+  serial-number cross-check and the xlsx corrupted-date-cell
+  recovery (fixes a parser miss, not a edit to real sensor values).
+  Drops nothing: no deployment-window filter, no trailing-NA trim --
+  every row/cell from the file comes through as-is. No `deployments`
+  parameter needed.
+- `R/process_logger.R` (renamed from `R/read_water_logger_data.R`,
+  via `git mv` to preserve history): thin orchestrator now -- calls
+  `read_logger()`, looks up the logger's deployment window, filters
+  to it, and trims the trailing-NA-depth tail (today's earlier fix).
+  Signature/behavior unchanged from the old `read_water_logger_data()`.
+
+Updated all 5 call sites to the new name: `calculate_inundation_metrics.R`,
+`calculate_water_surface_elevation.R`, `find_high_tides.R`,
+`spatial_plotting.R` (×2), plus a comment reference in
+`find_common_high_tides.R`. Updated the one stale README.md mention.
+While touching `spatial_plotting.R`'s `plot_high_tides()` line, also
+wrapped it under 80 characters (the exact line edited, so in scope);
+left that file's substantial pre-existing lint debt (an unrelated
+`tryCatch` hanging-indent issue, ~250 hits file-wide) untouched --
+out of scope for a single-line rename.
+
+Test changes: `git mv tests/testthat/test-read_water_logger_data.R`
+→ `test-process_logger.R`, updated its 4 cases to call
+`process_logger()`. Extracted the shared `make_logger_csv()` csv-
+builder helper (used by multiple test files now) into
+`tests/testthat/helper-make_logger_csv.R`, adding an optional
+`header_serial` param for the new mismatch test. New
+`tests/testthat/test-read_logger.R`: confirms column
+standardization/depth-renaming, confirms rows/NA are *not* dropped
+or trimmed (contrasting with `process_logger()`), and confirms the
+header/filename serial-mismatch error.
+
+Full suite passes (`devtools::load_all()` + `testthat::test_dir()`),
+`lintr::lint()` clean on both new/renamed files and on the single
+changed line in each of the other 4 touched files (no new lint
+introduced by the rename). Re-ran both drivers end to end: identical
+results to before the refactor (ESS still 31 quantified loggers;
+`sites_combined.Rds` still 308 total rows) -- confirms the split is
+behavior-preserving.
+
 ### Fixed ESS's Phase 2 blocker: trailing-NA depth trim in `read_water_logger_data()`
 
 Followed up on the ESS depth-gap finding from earlier today (see

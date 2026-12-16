@@ -23,7 +23,7 @@ calculate_water_surface_elevation <- function(file, common_high_tides, deploymen
    elevation <- elevation[!is.na(elevation)][1]
    
    # Load with headers
-   data <- read_water_logger_data(file, deployments)
+   data <- process_logger(file, deployments)
    
    # Now filter to only common high tides time stamps
    tide_data <- data %>%
