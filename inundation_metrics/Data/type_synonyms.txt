@@ -1,0 +1,11 @@
+type	synonym
+Plat	Plat
+Plat	plat
+Plat	Platform
+Edge	Edge
+Edge	Edge/Shrub
+Ditch	Ditch
+Creek	Creek
+Creek	chan
+Pond	Pond
+Baro	baro

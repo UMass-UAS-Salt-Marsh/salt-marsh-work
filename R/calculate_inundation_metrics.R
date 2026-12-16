@@ -24,6 +24,12 @@
 #' column (prior to cleaning). After cleaning the required columns are
 #' `"serial"`, `"date_deployed"`, `"time_deployed"`, `"date_pulled"`,
 #' `"time_pulled"`, `"northing"`,`"easting"`, and `"elevation"`.
+#' @param type_synonyms Data frame with columns `type` (canonical) and
+#' `synonym` (a raw `type` value that maps to it), e.g. read from
+#' `inundation_metrics/Data/type_synonyms.txt`. Passed through to
+#' [read_water_logger_deployments()] to canonicalize the deployment
+#' file's `type` column; loggers that canonicalize to `"Baro"`
+#' (barometric reference, not a marsh position) are excluded.
 #'
 #' @returns A data frame with columns:
 #' \item{`serial_number`}{The logger serial number}
@@ -37,9 +43,11 @@
 #' This was previously named `Median_Inundation_Depth`.}
 #' \item{`Elevation`}{The elevation of the logger in meters. Taken from the
 #' deployments table.}
-#' \item{`Type`}{The type of terrain the logger was deployed on -
-#' from the deployments table. Will be one of `"Creek"`, `"Ditch"`,
-#' `"Edge"`, `"Plat"`, or `"Pond"`}
+#' \item{`Type`}{The canonical type of terrain the logger was deployed
+#' on, from the deployments table (see [canonicalize_logger_type()]).
+#' Will be one of `"Creek"`, `"Ditch"`, `"Edge"`, `"Plat"`, or
+#' `"Pond"` -- `"Baro"` loggers are excluded before this table is
+#' built.}
 #' \item{`Percentile_80_Depth`, `Percentile_95_Depth`}{The 80th and 90th
 #' percentile of depths recorded by the logger.
 #' `Median_Inundation_Level` this is relative to the logger's elevation,
@@ -54,7 +62,8 @@
 #'
 #' @export
 #' @examples
-calculate_inundation_metrics <- function(calibrated_dir, deployment_file) {
+calculate_inundation_metrics <- function(calibrated_dir, deployment_file,
+                                         type_synonyms) {
 
    calibrated_files <- list.files(path = file.path(calibrated_dir),
                                   pattern = "\\.(xlsx|csv)$",
@@ -72,7 +81,8 @@ calculate_inundation_metrics <- function(calibrated_dir, deployment_file) {
    }
 
    # Read deployment data  (AKA elevation data "elev")
-   deployments <- read_water_logger_deployments(deployment_file)
+   deployments <- read_water_logger_deployments(deployment_file,
+                                                type_synonyms)
 
    # Initialize empty result table
    n <- length(calibrated_files)

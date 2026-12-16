@@ -14,7 +14,7 @@ library(ggplot2)
 library(mblm)
 
 # Read data
-data <- readr::read_rds("inundation_metrics/Data/four_sites.Rds")
+data <- readr::read_rds("inundation_metrics/Data/sites_combined.Rds")
 sites <- readr::read_tsv("inundation_metrics/Data/sites.txt", show_col_types = FALSE) |>
   select(Site = "site", "site_name")
 

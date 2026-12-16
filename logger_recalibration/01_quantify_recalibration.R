@@ -25,6 +25,11 @@ sites <- readr::read_tsv("inundation_metrics/Data/sites.txt",
 selected_sites <- c("rr", "oth", "wes", "wel", "peg")
 sites <- sites[match(selected_sites, sites$site), ]
 
+# Canonical logger-type lookup, see inundation_metrics/Data/types.txt
+# and canonicalize_logger_type().
+type_synonyms <- readr::read_tsv("inundation_metrics/Data/type_synonyms.txt",
+                                 show_col_types = FALSE)
+
 # A site can have more than one deployment on record (e.g. PEG has
 # both 2023_08_03 and 2025_10_28) -- every deployment found gets
 # quantified and stacked, tagged with its own deployment_date. A site
@@ -50,7 +55,8 @@ for (i in seq_len(nrow(sites))) {
          calibrated_dir <- pathtools::get_path("calibrated_dir", site = site,
                                                date_deployed = date_deployed)
          deployment_file <- resolve_deployment_file(site, date_deployed)
-         deployments <- read_water_logger_deployments(deployment_file)
+         deployments <- read_water_logger_deployments(deployment_file,
+                                                      type_synonyms)
 
          tides <- find_common_high_tides(calibrated_dir, deployments,
                                          min_depth = min_depth)

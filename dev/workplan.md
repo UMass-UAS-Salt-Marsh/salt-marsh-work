@@ -92,18 +92,27 @@ deployment: OTH, WEL, RED, PEG × 2, WES × 2. See `dev/worklog.md`,
 
 ## Phase 2 — Inundation metrics, 6 sites
 
-- [ ] Extend `01_calculate_metrics_and_combine.R`'s site loop to
-  include RED and ESS alongside OTH, WES, WEL, PEG (ESS blocked until
-  its NAS migration starts; RED and WES are migrated and ready but
-  haven't been run through this driver yet).
-- [ ] Rename the output — `four_sites.Rds` is wrong now that it's not
-  four sites. **Decision point**: proposing a name that doesn't bake
-  in a site count (e.g. `sites_combined.Rds`), so it doesn't need
-  renaming again as sites get added or dropped. Defaulting to the
-  count-free name unless you object.
-- [ ] Update `02_hydrology_regression_and_plots.Rmd` to read the
-  renamed file and confirm every available site flows through the
-  existing plots unchanged.
+- [x] Extend `01_calculate_metrics_and_combine.R`'s site loop to
+  include RED and ESS alongside OTH, WES, WEL, PEG — RED's loop entry
+  landed as part of the lowercase site-code standardization
+  (`cfbcde8`); ESS is still skipped at runtime (`water_logger/` empty
+  on the NAS) rather than hardcoded out, so it'll pick up automatically
+  once its migration starts.
+- [x] Renamed the output to `sites_combined.Rds` (count-free, per the
+  decision below) in both the driver and the Rmd.
+- [x] Updated `02_hydrology_regression_and_plots.Rmd` to read the
+  renamed file; confirmed via a scratch script that all 5 migrated
+  sites join to `site_name` with no unmatched rows.
+- [x] Re-ran the driver end to end: 281 rows across 7 deployments
+  (rr 39, oth 41, wes 42 + 40, wel 41, peg 40 + 38) — same per-
+  deployment logger-drop counts as the prior verification pass, now
+  under the new filename. `lintr::lint()` clean on the changed driver
+  file.
+- [x] Fully knitted `02_hydrology_regression_and_plots.Rmd` (not just
+  the data-loading chunk) — surfaced the Phase 2b crash below, fixed
+  by it, then re-ran and re-knit to confirm: 280 final rows (two
+  `Baro` loggers now excluded), `Model_Coefficients.csv` has all 5
+  sites × 3 responses × 3 type combos (45 rows), no errors.
 
 ## Phase 3 — Fill-height predictor plumbing (RED only, this round)
 
@@ -134,6 +143,77 @@ deployment: OTH, WEL, RED, PEG × 2, WES × 2. See `dev/worklog.md`,
   (currently `expand.grid(site, formula, type)`) rather than erroring
   on sites with no `fill_height` column.
 - [ ] Re-run, regenerate `inundation_metrics/Data/Model_Coefficients.csv`.
+
+## Phase 2b — Canonical logger types (new, from the fit-models crash)
+
+Triggered by Phase 2's knit: the `fit models` chunk in
+`02_hydrology_regression_and_plots.Rmd` crashed with `lm.fit(): 0
+(non-NA) cases`. Root cause: `Type` is read verbatim from each site's
+deployment sheet (`calculate_inundation_metrics.R:147`, no
+normalization), and casing/wording isn't consistent across sites —
+PEG's platform loggers are `"plat"` (lowercase) while every other
+site uses `"Plat"`, so any model restricted to `Type == "Plat"` gets
+zero PEG rows. Full raw-value survey across the 5 migrated sites:
+`Plat`, `plat`, `Platform`, `Edge`, `Edge/Shrub`, `Ditch`, `Creek`,
+`chan`, `Pond`, `baro`.
+
+**Decided with the user**:
+- `chan` is a synonym of `Creek` (not a separate category).
+- `baro` (barometric/atmospheric-pressure reference logger, not a
+  marsh position) gets its own canonical type, documented in the
+  types table — *and* is excluded from downstream analysis.
+- `plat`/`Platform` → `Plat`, `Edge/Shrub` → `Edge` (obvious
+  variants, matches the canonical 5 already documented in
+  `calculate_inundation_metrics()`'s roxygen).
+
+**Plan**:
+1. Add `inundation_metrics/Data/types.txt` (tsv, like `sites.txt`):
+   columns `type`, `label`, `description`. Canonical rows: `Plat`,
+   `Edge`, `Ditch`, `Creek`, `Pond`, `Baro` (the last documented as
+   excluded from analysis).
+2. Add `inundation_metrics/Data/type_synonyms.txt` (tsv): columns
+   `type` (canonical), `synonym` (exact raw string as it appears in a
+   deployment sheet, case preserved) — includes a self-mapping row for
+   every already-canonical value (e.g. `Plat`/`Plat`) so lookup never
+   needs a fallback branch. Not yet exhaustive for ESS, whose raw
+   values are unknown until its migration lands; extend this table
+   then if it introduces new raw strings.
+3. New `R/canonicalize_logger_type.R`: pure function, takes a raw
+   `type` character vector + a `type_synonyms` data frame, returns
+   canonical values, `stop()`s with the offending value(s) if
+   anything doesn't match a synonym (so a future unmapped ESS value
+   fails loudly instead of silently producing `NA` that surfaces as a
+   confusing `lm()` crash later). New test file,
+   `tests/testthat/test-canonicalize_logger_type.R`.
+4. Wire it into `read_water_logger_deployments()` (the shared
+   chokepoint both pipelines already call): add a required
+   `type_synonyms` parameter, canonicalize the `type` column right
+   after the existing column cleanup, then drop rows whose canonical
+   type is `Baro` (with a `message()` reporting how many/which serials
+   were excluded and why) before returning.
+5. Update all 4 call sites to read `type_synonyms.txt` once (same
+   pattern as how `sites.txt` is read directly in driver scripts, not
+   resolved via `pathtools`) and thread it through:
+   `calculate_inundation_metrics()` (gains a `type_synonyms` param,
+   passes to `read_water_logger_deployments()`),
+   `01_calculate_metrics_and_combine.R`,
+   `logger_recalibration/01_quantify_recalibration.R`,
+   `logger_recalibration/recalibration_report.Rmd`.
+6. Update `tests/testthat/test-read_water_logger_deployments.R` for
+   the new required parameter + a case covering `Baro` exclusion.
+7. Re-run `01_calculate_metrics_and_combine.R`, re-knit
+   `02_hydrology_regression_and_plots.Rmd` to confirm the crash is
+   gone and `baro` rows don't reach the regressions.
+8. `lintr::lint()` every changed/new `.R` file.
+
+**Out of scope for this pass**: making the model-fitting loop itself
+skip zero-row site/type combos defensively (a separate robustness gap
+noted while debugging the crash) — not needed once the casing root
+cause is fixed, and not asked for.
+
+**Status**: done. See `dev/worklog.md`, 2026-12-16, for the full
+change record (files touched, test updates, re-run/knit
+verification).
 
 ## Unresolved issues
 

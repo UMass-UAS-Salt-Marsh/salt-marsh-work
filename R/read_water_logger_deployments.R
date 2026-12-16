@@ -2,12 +2,19 @@
 #'
 #' @param deployment_file path to file with water logger deployment
 #'    information. Either a `.csv` or a `.xlsx` file.
+#' @param type_synonyms Data frame with columns `type` (canonical) and
+#'    `synonym` (a raw `type` value that maps to it), e.g. read from
+#'    `inundation_metrics/Data/type_synonyms.txt`. Used to
+#'    canonicalize the deployment file's `type` column (see
+#'    [canonicalize_logger_type()]). Rows whose canonical type is
+#'    `"Baro"` (a barometric reference logger, not a marsh position)
+#'    are dropped from the result.
 #'
 #' @returns reformatted water logger deployment table
 #' @export
 #'
 #' @examples
-read_water_logger_deployments <- function(deployment_file) {
+read_water_logger_deployments <- function(deployment_file, type_synonyms) {
 
    # Read deployment data  (AKA elevation data "elev")
    if (grepl("\\.xlsx?$", deployment_file, ignore.case = TRUE)) {
@@ -40,6 +47,17 @@ read_water_logger_deployments <- function(deployment_file) {
    }
 
    deployments <- filter(deployments, !is.na(serial), !is.na(elevation))
+
+   deployments$type <- canonicalize_logger_type(deployments$type,
+                                                type_synonyms)
+
+   is_baro <- deployments$type == "Baro"
+   if (any(is_baro)) {
+      message(sum(is_baro), " barometric-reference logger(s) excluded ",
+              "(not a marsh position): SN ",
+              paste(deployments$serial[is_baro], collapse = ", "))
+      deployments <- deployments[!is_baro, , drop = FALSE]
+   }
 
    # Reformat deployment date time info
    date_cols <- c("date_deployed", "date_pulled")

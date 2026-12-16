@@ -18,6 +18,154 @@ reading it in full.
 
 ## 2026-12-16 — branch five-site-hydrology
 
+### Fixed pandoc discovery for Rscript/rmarkdown outside RStudio
+
+While verifying Phase 2b's knit, kept having to set `RSTUDIO_PANDOC`
+by hand each time `rmarkdown::render()` ran via a bare `Rscript.exe`
+call — RStudio sets that env var for its own R sessions, but a
+standalone `Rscript` invocation (used throughout this session to run
+drivers/knit/test/lint outside RStudio) doesn't inherit it, and
+pandoc isn't installed system-wide or on `PATH`.
+
+User added R's `bin/` to the system `PATH` and asked whether to add
+RStudio's too. Checked: RStudio has no top-level `bin/` (only
+`locales/` and `resources/`) — pandoc is nested four levels down at
+`resources/app/bin/quarto/bin/tools/pandoc.exe`, a path tied to
+whatever quarto version RStudio happens to bundle, so pinning it into
+the system `PATH` would be both overkill and fragile (an RStudio
+update could relocate it).
+
+Added a project-scoped `.Renviron` (new, already covered by
+`.gitignore`'s existing `.Renviron` line, so nothing further to
+exclude) setting `RSTUDIO_PANDOC` to that path. R reads `.Renviron`
+from the working directory at startup, so any `Rscript` invocation
+from the project root now has pandoc available with no manual
+env-var step — verified `rmarkdown::pandoc_available()` returns
+`TRUE` with no env var set in the calling shell, and re-knit
+`02_hydrology_regression_and_plots.Rmd` to confirm.
+
+Also re-knit `02_hydrology_regression_and_plots.Rmd` to its
+conventional in-place output location
+(`inundation_metrics/02_hydrology_regression_and_plots.html`, covered
+by the existing `/inundation_metrics/*.html` gitignore rule) instead
+of the temp directory used for Phase 2b's verification pass — the
+temp-dir copy no longer exists (cleaned up when that R process
+exited).
+
+### Phase 2b: canonical logger-type tables, fixed the fit-models crash
+
+Follow-up to the Phase 2 entry below: fully knitting
+`02_hydrology_regression_and_plots.Rmd` (rather than just checking its
+data-loading chunk) surfaced a crash in the `fit models` chunk —
+`lm.fit(): 0 (non-NA) cases` — caused by inconsistent raw `Type`
+values across sites (PEG's platform loggers were `"plat"` lowercase
+while every other site used `"Plat"`, so any model restricted to
+`Type == "Plat"` got zero PEG rows). Full raw-value survey across the
+5 migrated sites: `Plat`, `plat`, `Platform`, `Edge`, `Edge/Shrub`,
+`Ditch`, `Creek`, `chan`, `Pond`, `baro`.
+
+Decided with the user: `chan` is a synonym of `Creek`; `baro`
+(barometric/atmospheric-pressure reference logger, not a marsh
+position) gets its own canonical type *and* is excluded from
+analysis; unmapped raw values must error loudly, never silently
+pass through as `NA` or get dropped without explanation.
+
+Added two reference tables, following the `sites.txt` tsv convention:
+- `inundation_metrics/Data/types.txt` — canonical `type`, `label`,
+  `description`. Rows: `Plat`, `Edge`, `Ditch`, `Creek`, `Pond`,
+  `Baro` (documented as excluded from analysis). Not yet exhaustive
+  for ESS, whose raw values are unknown until its migration lands.
+- `inundation_metrics/Data/type_synonyms.txt` — `type` (canonical),
+  `synonym` (exact raw string, case preserved). Every canonical value
+  also self-maps (e.g. `Plat`/`Plat`) so lookup never needs a
+  fallback branch.
+
+Added `R/canonicalize_logger_type.R` (new, one-function-per-file):
+takes a raw `type` vector + the `type_synonyms` table, returns
+canonical values, `stop()`s naming the offending raw value(s) if
+anything doesn't match a synonym. New test file,
+`tests/testthat/test-canonicalize_logger_type.R`.
+
+Wired it into `read_water_logger_deployments()` (the shared chokepoint
+both the inundation-metrics and logger-recalibration pipelines already
+call) — added a required `type_synonyms` parameter, canonicalizes
+`type` right after the existing column cleanup, then drops rows whose
+canonical type is `Baro` with a `message()` naming the excluded
+serial(s). Threaded the new parameter through all remaining call
+sites: `calculate_inundation_metrics()` (gained a `type_synonyms`
+param), `01_calculate_metrics_and_combine.R`,
+`logger_recalibration/01_quantify_recalibration.R`, and
+`logger_recalibration/recalibration_report.Rmd` — each reads
+`type_synonyms.txt` once, same pattern as how `sites.txt` is read
+directly in driver scripts rather than resolved via `pathtools`.
+Left `logger_recalibration/old/recalibrate_sites.R` untouched (already
+out of scope per the "Deferred" section below — retired, intentionally
+redundant with the canonical Rmd).
+
+Updated `tests/testthat/test-read_water_logger_deployments.R` for the
+new required parameter, plus two new cases (`Baro` exclusion, error on
+an unmapped type). Full suite: 26/26 passing (`devtools::test()` —
+plain `testthat::test_dir()` doesn't attach `Imports` like `dplyr`/
+`readr`, which the existing tests already depend on, so use
+`devtools::test()` going forward). `lintr::lint()` clean on every
+changed/new `.R` file (not the `.Rmd`, per this project's lint
+convention).
+
+Re-ran `01_calculate_metrics_and_combine.R` and re-knit the Rmd end to
+end: 280 rows (two `Baro` loggers excluded, one each at WES
+`2025_10_21` and PEG `2025_10_28` — each also logs a redundant "missing
+from the deployments table" skip from `calculate_inundation_metrics()`'s
+existing per-file loop, since it no longer finds that serial in the
+canonicalized/filtered deployments table; harmless, just a slightly
+confusing double log line). `Model_Coefficients.csv` regenerated: 45
+rows (5 sites × 3 responses × 3 type combos), including PEG for the
+first time without a crash.
+
+Needed `Rscript.exe`
+(`C:/Program Files/R/R-4.5.2/bin/Rscript.exe`, not on the bash `PATH`)
+and pandoc to knit outside RStudio — pandoc isn't installed
+system-wide, so set `RSTUDIO_PANDOC` to RStudio's bundled copy
+(`C:/Program Files/RStudio/resources/app/bin/quarto/bin/tools`) before
+calling `rmarkdown::render()`.
+
+### Phase 2: renamed combined output, re-ran driver for all 5 migrated sites
+
+Picked up `dev/workplan.md`'s Phase 2 checklist. The site-loop
+extension (RED alongside OTH/WES/WEL/PEG) turned out to already be
+in place from the earlier lowercase site-code standardization
+(`cfbcde8`) — `selected_sites` in
+`01_calculate_metrics_and_combine.R` already lists `rr`; ESS stays
+out implicitly (still skipped at runtime since `water_logger/` is
+empty on the NAS for it, not hardcoded out of the loop), so it'll
+start flowing through on its own once that migration lands.
+
+Renamed the output from `four_sites.Rds` to `sites_combined.Rds` (the
+count-free name the workplan had already flagged as the default) in
+both `01_calculate_metrics_and_combine.R` and
+`02_hydrology_regression_and_plots.Rmd`, and dropped the now-stale
+`TODO(Phase 2)` comment in the driver.
+
+Needed `Rscript.exe` (`C:/Program Files/R/R-4.5.2/bin/Rscript.exe` —
+not on the bash `PATH`) to actually run the driver outside RStudio;
+it was also missing the `mblm` package (installed to the user
+library, `C:/Users/plunkett/AppData/Local/R/win-library/4.5`).
+Re-ran `01_calculate_metrics_and_combine.R` end to end: processed all
+7 deployments across the 5 migrated sites (rr, oth × 1, wes × 2, wel,
+peg × 2) cleanly, with the same previously-diagnosed per-deployment
+logger drops as before (RED: 2 dropped — one missing from the
+deployments table, one with a duplicate deployment-file row; PEG
+`2025_10_28`: 3 dropped for blank deployed/pulled times). Resulting
+`sites_combined.Rds` has 281 rows: rr 39, oth 41, wes 42 + 40, wel 41,
+peg 40 + 38.
+
+Verified the Rmd's data-loading chunk (`data <- read_rds(...)` +
+join to `sites.txt` for `site_name`) resolves cleanly against the
+renamed file via a throwaway script — all 5 sites join with no
+unmatched `site_name` rows — rather than knitting the whole Rmd,
+since the later plotting chunks are unrelated to this rename.
+`lintr::lint()` clean on the changed driver file (the Rmd isn't
+linted under this project's convention). Did not commit yet.
+
 ### Moved pipeline/structure overview from CLAUDE.md to README.md
 
 At the user's request, migrated CLAUDE.md's "High-level architecture"
