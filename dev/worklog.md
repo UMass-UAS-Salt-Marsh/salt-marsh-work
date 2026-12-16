@@ -18,6 +18,52 @@ reading it in full.
 
 ## 2026-12-16 — branch five-site-hydrology
 
+### Committed the simplified report + rendered it for all 6 sites, found and fixed two more bugs
+
+Committed the recalibration-report simplification (see sub-heading
+below) plus the already-untracked `02_render_recalibration_reports.R`
+driver (`9e67bcc`), then ran the driver to render every migrated
+site/deployment.
+
+First run failed: `Error: Invalid value for \`site\`: "bar"` on the
+second site. Root cause: `rmarkdown::render()` defaults to
+`envir = parent.frame()`, so each knit evaluated
+`recalibration_report.Rmd` directly in the driver script's own global
+environment (a top-level `for` loop doesn't create a new scope in R).
+The Rmd's own setup chunk does `sites <- read_tsv(...) |>
+select(site, site_name)` -- the *full* unfiltered 9-row
+`sites.txt` table -- which clobbered the driver's filtered/reordered
+6-row `sites` object after rendering `rr`. The next iteration's
+`sites$site[2]` then read row 2 of the clobbered, unfiltered table
+("bar"/Barnstable) instead of the intended second selected site
+("oth"). Fixed by giving `render()` its own
+`envir = new.env(parent = globalenv())` in
+`logger_recalibration/02_render_recalibration_reports.R` (`c99b039`).
+
+That fix then surfaced a second, previously-latent bug: all 8
+deployments failed at the "high tides all loggers" chunk with
+`object 'date_time' not found`. Root cause:
+`plot_all_loggers_with_high_tides()` (`R/spatial_plotting.R`)
+referenced `deployments` as a free global variable inside an inner
+`lapply()`/`tryCatch()` instead of taking it as a parameter -- it only
+ever worked by relying on the same `render()` env leak just fixed to
+put a `deployments` object somewhere the function's `source()`-defined
+closure (which lives in `.GlobalEnv`, since `source()` defaults to
+`local = FALSE`) could see it. Once the env leak was fixed, that
+lookup failed inside the inner `tryCatch`, silently dropping every
+logger file and leaving an empty data frame. Fixed by adding
+`deployments` as an explicit parameter to
+`plot_all_loggers_with_high_tides()` and passing it from the Rmd's
+call site (`d8d4333`).
+
+Verified: `lintr::lint()` clean (no new hits) on both changed `.R`
+files; full test suite still passes (40/40, run with `tidyverse`
+attached); re-ran the driver end to end -- all 6 sites × 8 deployments
+(rr, oth, wes × 2, wel, peg × 2, ess) rendered
+`recalibration_report.html` cleanly to each deployment's
+`analysis_dir` on the NAS, no errors, confirmed each file exists on
+disk.
+
 ### Simplified recalibration_report.Rmd to read 01's output instead of recomputing it
 
 `01_quantify_recalibration.R` already builds the final `spatial`
