@@ -18,6 +18,96 @@ reading it in full.
 
 ## 2026-12-15 — branch five-site-hydrology
 
+### `uncalibrated` renamed to `raw` on the NAS; second WES deployment migrated mid-session
+
+Two updates from the user after the Phase 1 rework below landed:
+
+- The raw-logger-file folder has been renamed from `uncalibrated` to
+  `raw` **universally**, across every already-migrated deployment
+  (confirmed on OTH, WEL, RED as well as WES) -- not a WES-specific
+  change. Updated `inundation_metrics/paths.yml`'s
+  `uncalibrated_dir` template to `raw_dir`
+  (`{@deployment_dir}/raw`), and the data-layout convention
+  description in `dev/workplan.md`. No R code needed changing --
+  nothing in `R/` or the workflow scripts called
+  `get_path("uncalibrated_dir", ...)` yet, so this was docs/config
+  only.
+- A second WES deployment, `2022_08_15`, landed on the NAS
+  (`calibrated/` + `raw/` + `wes_2022_08_15_deployments.csv`,
+  matching the canonical layout) while the Phase 1 driver run below
+  was already in flight. Re-ran `01_quantify_recalibration.R`
+  afterward: it was auto-discovered and processed clean (42 loggers),
+  landing its `recalibration_summary.csv` at
+  `wes/water_logger/2022_08_15/analysis/`. WES now has both
+  deployments (`2022_08_15`, `2025_10_21`) running clean through
+  Phase 1.
+
+### Phase 1 output rework: per-deployment NAS files; RED and WES run through recalibration
+
+Implemented the output-location rework tracked as a Phase 1 follow-up
+(see the "recalibration output-location decision" entry below). Asked
+the user how the cross-site "for review" view should work once
+there's no single combined file to read, since that was flagged as an
+undecided point in `dev/workplan.md`; they picked console-only --
+`01_quantify_recalibration.R` keeps printing the per-site/deployment
+rollup as it runs, nothing aggregated gets written to disk.
+
+Changes:
+
+- Added `analysis_dir` to `inundation_metrics/paths.yml`
+  (`{@deployment_dir}/analysis`, a sibling of `calibrated_dir`/
+  `uncalibrated_dir`).
+- `01_quantify_recalibration.R` now writes each site/deployment's
+  per-logger `spatial` table to its own `recalibration_summary.csv`
+  under that deployment's `analysis_dir` on the NAS (via
+  `dir.create(..., recursive = TRUE)` + `pathtools::get_path()`),
+  immediately after computing it in the loop, instead of rbinding
+  everything into one in-memory table and writing a single combined
+  CSV. The in-memory combine (`do.call(rbind, result)`) is kept only
+  to drive the console rollup print, not written to disk.
+- Removed the now-superseded `logger_recalibration/Data/
+  recalibration_summary.csv` (`git rm`) and its directory, which is
+  now empty and untracked.
+
+Ran `lintr::lint()` on both changed files -- no hits. Ran the full
+test suite (`testthat::test_dir()` with `library(tidyverse)` attached
+first, matching `devtools::test()`'s behavior -- running it without
+tidyverse attached fails 3 unrelated tests that depend on `dplyr`/
+`readr` functions being on the search path, a pre-existing environment
+quirk, not something this change touched): 21 passing, no change.
+
+Ran the reworked driver for real against live NAS data, all 6 sites:
+confirmed each deployment's `recalibration_summary.csv` landed at the
+expected NAS path (`oth/2022_07_07`, `wel/2022_10_19`,
+`peg/2023_08_03`, `peg/2025_10_28`, `rr/2022_09_15`,
+`wes/2025_10_21`). This run also happened to complete two more Phase 1
+checklist items:
+
+- **RED (`rr`) `2022_09_15`** ran clean for the first time -- 33
+  loggers processed (6 of 41 deployment rows errored, all the usual
+  missing-deployed/pulled-time or calibrated-file-not-processed
+  skips, same class already documented for other sites).
+- **WES `2025_10_21`** also ran clean -- 40 loggers processed. Its
+  deployment folder has been renamed from `2025` to `2025_10_21` by
+  the user since this morning's check (see below), so
+  `list_deployment_dates()` now discovers it automatically.
+  `dev/workplan.md`'s unresolved-issue #2 (WES folder naming) is
+  resolved as a result.
+
+Console rollup from this run:
+
+| site | deployment_date | n_loggers | mean_abs_diff | mean_sd |
+|------|------------------|-----------|---------------|---------|
+| OTH  | 2022_07_07       | 22        | 0.0324        | 0.0293  |
+| PEG  | 2023_08_03       | 40        | 0.0461        | 0.0244  |
+| PEG  | 2025_10_28       | 37        | 0.0538        | 0.0252  |
+| RED  | 2022_09_15       | 33        | 0.0229        | 0.00978 |
+| WEL  | 2022_10_19       | 38        | 0.0267        | 0.0226  |
+| WES  | 2025_10_21       | 40        | 0.0354        | 0.0110  |
+
+ESS is still blocked (`water_logger/` empty on the NAS), so Phase 1's
+remaining checklist item is just ESS once its migration starts.
+
 ### Site list updated (ESS added, OTH deprioritized); RED/WES migration re-checked; recalibration output-location decision
 
 User moved ESS into the standard site set and is deprioritizing OTH

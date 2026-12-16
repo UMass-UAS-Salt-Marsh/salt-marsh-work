@@ -22,8 +22,8 @@ paths:
   # ---------------------------------------------------------------------
   # Water-logger deployment templates -- per the data-layout
   # convention: {sites_data_root}/{site}/water_logger/{date_deployed}/
-  # {uncalibrated,calibrated}/, with one exactly-named deployment file
-  # per deployment folder.
+  # {raw,calibrated}/, with one exactly-named deployment file per
+  # deployment folder.
   # ---------------------------------------------------------------------
   water_logger_root:
     template: "{@sites_data_root}/{site}/water_logger"
@@ -37,8 +37,16 @@ paths:
     template: "{@deployment_dir}/calibrated"
     type: dir
 
-  uncalibrated_dir:
-    template: "{@deployment_dir}/uncalibrated"
+  raw_dir:
+    template: "{@deployment_dir}/raw"
+    type: dir
+
+  # Per-deployment destination for logger-recalibration output -- a
+  # sibling of calibrated_dir/raw_dir, not combined across
+  # deployments and not committed to the repo. See dev/workplan.md,
+  # "five-site-hydrology" plan, Phase 1.
+  analysis_dir:
+    template: "{@deployment_dir}/analysis"
     type: dir
 
   # The deployment-info file's native name is fixed, but its

@@ -72,16 +72,25 @@ for (i in seq_len(nrow(sites))) {
       spatial$site <- display_site
       spatial$deployment_date <- date_deployed
 
+      # Written per deployment, on the NAS, near the source data --
+      # not combined across deployments, not committed to the repo
+      # (see dev/workplan.md, Phase 1).
+      analysis_dir <- pathtools::get_path("analysis_dir", site = site,
+                                          date_deployed = date_deployed)
+      dir.create(analysis_dir, recursive = TRUE, showWarnings = FALSE)
+      readr::write_csv(
+         spatial,
+         file.path(analysis_dir, "recalibration_summary.csv")
+      )
+
       result[[length(result) + 1]] <- spatial
    }
 }
 
 summary <- do.call(rbind, result)
 
-dir.create("logger_recalibration/Data", showWarnings = FALSE)
-readr::write_csv(summary,
-                 "logger_recalibration/Data/recalibration_summary.csv")
-
+# Cross-site rollup for review -- console only; re-run this script to
+# regenerate it rather than reading a combined file from disk.
 summary |>
    group_by(site, deployment_date) |>
    summarise(
