@@ -19,7 +19,7 @@ sites <- readr::read_tsv("inundation_metrics/Data/sites.txt",
                          show_col_types = FALSE) |>
    select(site, site_name)
 
-selected_sites <- c("rr", "oth", "wes", "wel", "peg")
+selected_sites <- c("rr", "oth", "wes", "wel", "peg", "ess")
 sites <- sites[match(selected_sites, sites$site), ]
 
 # Canonical logger-type lookup, see inundation_metrics/Data/types.txt

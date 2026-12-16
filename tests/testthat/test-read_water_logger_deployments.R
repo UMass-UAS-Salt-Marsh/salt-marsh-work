@@ -86,6 +86,57 @@ test_that("read_water_logger_deployments() canonicalizes type, drops Baro", {
    expect_equal(deployments$type, "Plat")
 })
 
+test_that("read_water_logger_deployments() drops rows via Exclude column", {
+   tmp <- tempfile(fileext = ".csv")
+   on.exit(unlink(tmp))
+
+   readr::write_csv(
+      tibble::tibble(
+         `Serial #`      = c(11111111, 22222222, 33333333, 44444444),
+         `Date Deployed` = rep("9/15/2022", 4),
+         `Time Deployed` = rep("4:00:00 PM", 4),
+         `Date Pulled`   = rep("10/7/2022", 4),
+         `Time Pulled`   = rep("1:30:00 PM", 4),
+         Northings       = rep(4613715.8, 4),
+         Eastings        = rep(413682.3, 4),
+         Elevation       = rep(0.158, 4),
+         Type            = rep("Plat", 4),
+         Exclude         = c("TRUE", "FALSE", NA, NA)
+      ),
+      tmp
+   )
+
+   deployments <- read_water_logger_deployments(tmp, type_synonyms)
+
+   expect_equal(deployments$serial, c(22222222, 33333333, 44444444))
+   expect_false("exclude" %in% names(deployments))
+})
+
+test_that("read_water_logger_deployments() treats numeric Exclude as a flag", {
+   tmp <- tempfile(fileext = ".csv")
+   on.exit(unlink(tmp))
+
+   readr::write_csv(
+      tibble::tibble(
+         `Serial #`      = c(11111111, 22222222, 33333333),
+         `Date Deployed` = rep("9/15/2022", 3),
+         `Time Deployed` = rep("4:00:00 PM", 3),
+         `Date Pulled`   = rep("10/7/2022", 3),
+         `Time Pulled`   = rep("1:30:00 PM", 3),
+         Northings       = rep(4613715.8, 3),
+         Eastings        = rep(413682.3, 3),
+         Elevation       = rep(0.158, 3),
+         Type            = rep("Plat", 3),
+         Exclude         = c(1, 0, NA)
+      ),
+      tmp
+   )
+
+   deployments <- read_water_logger_deployments(tmp, type_synonyms)
+
+   expect_equal(deployments$serial, c(22222222, 33333333))
+})
+
 test_that("read_water_logger_deployments() errors on an unmapped type", {
    tmp <- tempfile(fileext = ".csv")
    on.exit(unlink(tmp))

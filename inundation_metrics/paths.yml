@@ -70,5 +70,5 @@ paths:
 # conventions". `date_deployed` is declared but left unconstrained
 # (discovered on disk, not enumerated here -- see note above).
 parameters:
-  site: [rr, oth, wel, peg, wes]
+  site: [rr, oth, wel, peg, wes, ess]
   date_deployed:

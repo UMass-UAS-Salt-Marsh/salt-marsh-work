@@ -46,6 +46,53 @@ test_that("read_water_logger_data() reads a csv water_level file", {
    expect_true(all(data$depth %in% c(0.1, 0.3)))
 })
 
+test_that("read_water_logger_data() trims a trailing run of NA depth", {
+   serial <- "12345678"
+   times <- seq(as.POSIXct("2023-01-01 00:00:00", tz = "UTC"),
+                by = "10 min", length.out = 20)
+   depths <- c(rep(0.1, 15), rep(NA, 5))
+
+   path <- make_logger_csv(serial, times, depths)
+   on.exit(unlink(path))
+
+   deployments <- tibble::tibble(
+      serial = serial,
+      date_time_deployed = as.POSIXct("2022-12-31 23:55:00", tz = "UTC"),
+      date_time_pulled = as.POSIXct("2023-01-01 04:00:00", tz = "UTC"),
+      elevation = 1,
+      type = "Plat"
+   )
+
+   expect_message(
+      data <- read_water_logger_data(path, deployments),
+      "dropped 5 trailing row"
+   )
+
+   expect_equal(nrow(data), 15)
+   expect_false(any(is.na(data$depth)))
+})
+
+test_that("read_water_logger_data() errors when all depth is NA", {
+   serial <- "12345678"
+   times <- seq(as.POSIXct("2023-01-01 00:00:00", tz = "UTC"),
+                by = "10 min", length.out = 20)
+   depths <- rep(NA, 20)
+
+   path <- make_logger_csv(serial, times, depths)
+   on.exit(unlink(path))
+
+   deployments <- tibble::tibble(
+      serial = serial,
+      date_time_deployed = as.POSIXct("2022-12-31 23:55:00", tz = "UTC"),
+      date_time_pulled = as.POSIXct("2023-01-01 04:00:00", tz = "UTC"),
+      elevation = 1,
+      type = "Plat"
+   )
+
+   expect_error(read_water_logger_data(path, deployments),
+                "no valid depth readings")
+})
+
 test_that("read_water_logger_data() errors on missing deployed time", {
    serial <- "12345678"
    times <- seq(as.POSIXct("2023-01-01 00:00:00", tz = "UTC"),

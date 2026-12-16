@@ -10,6 +10,13 @@
 #'    `"Baro"` (a barometric reference logger, not a marsh position)
 #'    are dropped from the result.
 #'
+#' @details
+#' Deployment files may optionally include an `Exclude` column to flag
+#' loggers that should be dropped from analysis (e.g. ones a field
+#' note marks as compromised). `TRUE` or `1` excludes a row; blank,
+#' `FALSE`, `0`, or a missing column includes it. The column itself is
+#' dropped from the returned table either way.
+#'
 #' @returns reformatted water logger deployment table
 #' @export
 #'
@@ -57,6 +64,22 @@ read_water_logger_deployments <- function(deployment_file, type_synonyms) {
               "(not a marsh position): SN ",
               paste(deployments$serial[is_baro], collapse = ", "))
       deployments <- deployments[!is_baro, , drop = FALSE]
+   }
+
+   if ("exclude" %in% names(deployments)) {
+      is_excluded <- deployments$exclude
+      if (is.character(is_excluded)) {
+         is_excluded <- tolower(trimws(is_excluded)) %in% c("1", "true")
+      } else {
+         is_excluded <- as.logical(is_excluded)
+      }
+      is_excluded[is.na(is_excluded)] <- FALSE
+      if (any(is_excluded)) {
+         message(sum(is_excluded), " logger(s) excluded via deployment ",
+                 "file's `Exclude` column: SN ",
+                 paste(deployments$serial[is_excluded], collapse = ", "))
+         deployments <- deployments[!is_excluded, , drop = FALSE]
+      }
    }
 
    # Reformat deployment date time info

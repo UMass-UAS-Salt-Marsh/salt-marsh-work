@@ -57,7 +57,7 @@ of this repo/plan.
 | PEG  | migrated, both `2023_08_03` and `2025_10_28` — working end to end |
 | RED  | migrated, `2022_09_15` — through Phase 1; not yet Phase 2 |
 | WES  | migrated, both `2022_08_15` and `2025_10_21` — through Phase 1; not yet Phase 2 |
-| ESS  | not started (`water_logger/` exists, empty) |
+| ESS  | migrated, `2023_07_07` (as of 2026-12-16) — Phase 1 (recalibration quantify) works end to end; Phase 2 (inundation metrics) blocked, see "Unresolved issues" below |
 
 See `dev/worklog.md` for the verification history behind this table.
 
@@ -79,16 +79,19 @@ infrastructure, plus bugs found verifying it against real PEG data".
 
 ## Phase 1 — Logger recalibration, quantify
 
-Done except ESS. `recalibration_report.Rmd` generalized
+Done, including ESS. `recalibration_report.Rmd` generalized
 (site/date_deployed params, `pathtools` path resolution);
 `01_quantify_recalibration.R` added as its driver and reworked to
 write per-deployment output to each deployment's NAS `analysis_dir`
 (no more combined repo-committed CSV). Ran clean for every migrated
-deployment: OTH, WEL, RED, PEG × 2, WES × 2. See `dev/worklog.md`,
-2026-12-15 entries, for full detail.
+deployment: OTH, WEL, RED, PEG × 2, WES × 2, ESS. See `dev/worklog.md`,
+2026-12-15 and 2026-12-16 entries, for full detail.
 
-- [ ] Run ESS once its migration lands — still blocked,
-  `water_logger/` is empty on the NAS.
+- [x] Run ESS once its migration lands — migration landed
+  (`2023_07_07`), `ess` added to `inundation_metrics/paths.yml`'s
+  `site` parameter and to `selected_sites` in both drivers; quantify
+  runs clean (31 loggers, 8 excluded via the deployment file's
+  `Exclude` column). See `dev/worklog.md`, 2026-12-16.
 
 ## Phase 2 — Inundation metrics, 6 sites
 
@@ -222,10 +225,90 @@ verification).
    understand why so many are dropped — doesn't look fully explained
    by the usual missing-deployment-time skips.
 2. **WES `2025_10_21` has notes flagging some loggers for exclusion**
-   from analysis. Need a way to represent this. Proposal: an optional
-   `exclude` column (0/1 or `TRUE`/`FALSE`) in the deployments file —
-   if 1/`TRUE`, drop that logger's row on read in
-   `read_water_logger_deployments()`. Not decided or implemented yet.
+   from analysis. Confirmed by inspection of
+   `wes_2025_10_21_deployments.csv`'s `Notes` column: 4 rows read
+   `"discard - ... do not use"` — Map ID 002 (SN 21384665), 014b (SN
+   21440247), 016 (SN 21410928), 035 (SN 21410933). No other migrated
+   deployment file (OTH, WEL, PEG × 2, RED, WES `2022_08_15`) has
+   similar discard notes, so this is WES-`2025_10_21`-only for now.
+
+   **Decided with the user**: header `Exclude`; `TRUE` means exclude,
+   blank/`FALSE` means include; numeric `1` means exclude, blank/`0`
+   means include (both conventions coexist since different sheets
+   may use either). The user will populate
+   `wes_2025_10_21_deployments.csv`'s `Exclude` column by hand — **do
+   not edit deployment data files**.
+
+   **Plan**:
+   1. [x] `R/read_water_logger_deployments.R`: optional `exclude`
+      column check added after the Baro-exclusion block. See
+      `dev/worklog.md`, 2026-12-16, "Added optional `Exclude` column
+      support to deployment files".
+   2. [x] `tests/testthat/test-read_water_logger_deployments.R`: two
+      new cases added (character and numeric `Exclude` values); all
+      tests pass, `lintr::lint()` clean.
+   3. [x] User populated `wes_2025_10_21_deployments.csv`'s `Exclude`
+      column by hand. Re-ran
+      `inundation_metrics/01_calculate_metrics_and_combine.R`:
+      confirmed via the console message (`4 logger(s) excluded via
+      deployment file's \`Exclude\` column: SN 21384665, 21440247,
+      21410928, 21410933`) and the combined-table row count — WES's
+      `2025_10_21` deployment dropped from 40 to 36 rows, total across
+      all sites/deployments now 276 (was 280). See `dev/worklog.md`,
+      2026-12-16, for the full record.
+
+   **Status**: done.
+
+3. **ESS `2023_07_07`'s Phase 2 run crashes**: `calculate_inundation_metrics()`
+   errors in `quantile(data$depth[data$wet], probs = c(.75))` ("missing
+   values and NaN's not allowed if 'na.rm' is FALSE"). Root cause:
+   nearly every non-excluded ESS logger (spot-checked ~28 of them) has
+   a block of blank `Sensor Depth` readings *mid*-deployment — e.g. SN
+   20388822 (deployed 7/7–9/1/2023) reads fine through 7/31 16:46,
+   then goes blank for an extended stretch while still inside its
+   nominal deployment window. NA fraction of in-window readings ranges
+   roughly 4%–60% across loggers. OTH/WEL/RED (spot-checked) have zero
+   such gaps, so this looks specific to this ESS deployment (equipment
+   issue, mid-deployment disconnect, etc.) rather than a code bug or
+   something `read_water_logger_deployments()`/the new `Exclude`
+   column should handle.
+
+   **Investigation** (user + assistant, cross-checked independently):
+   the NA block is a trailing run, not scattered gaps — once a
+   logger's depth reads `NA`, it stays `NA` through the rest of the
+   file (confirmed for all 24 affected loggers). `last_obs` clusters
+   within a 50-minute window (2023-07-31 15:50–16:40) across all of
+   them, and the 4 loggers with zero `NA` were all pulled before that
+   window (7/28–7/31). Conclusion: a shared logger storage/capacity
+   limit was hit around 2023-07-31 ~16:00 — the deployment sheet's
+   "Date Pulled" (into August/September for most loggers) reflects
+   physical retrieval, not when recording actually stopped.
+
+   **Decided with the user**: fix this as a general case in
+   `read_water_logger_data()` (the shared chokepoint for both
+   pipelines), not as an ESS-specific patch — trim any trailing run
+   of `NA` depth to the last valid reading, rather than `na.rm = TRUE`
+   in `calculate_inundation_metrics()` (which would conflate "ran out
+   of storage" with "briefly missing readings during a live
+   deployment").
+
+   **Implemented**: `read_water_logger_data()` now finds the last
+   non-`NA` depth row after the existing deployment-window filter and
+   drops everything after it, with a `message()` reporting the
+   serial, row count dropped, and last-valid timestamp. Errors
+   clearly if a logger has zero valid readings. Added
+   `@details`/`@return` roxygen documenting the behavior. Two new
+   tests in `tests/testthat/test-read_water_logger_data.R` (trailing
+   trim; all-`NA` error) — full suite passes, `lintr::lint()` clean
+   on both changed files.
+
+   Re-ran both drivers: Phase 1 unaffected (same 31-logger quantify
+   result), Phase 2 now processes ESS with **zero errors** — 32 rows
+   (40 loggers − 8 excluded). Combined total across all sites/
+   deployments is now 308 rows (was 276). See `dev/worklog.md`,
+   2026-12-16, for the full record.
+
+   **Status**: done.
 
 ## Deferred (tracked, not part of this plan)
 

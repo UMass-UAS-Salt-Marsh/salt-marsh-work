@@ -18,6 +18,161 @@ reading it in full.
 
 ## 2026-12-16 — branch five-site-hydrology
 
+### Fixed ESS's Phase 2 blocker: trailing-NA depth trim in `read_water_logger_data()`
+
+Followed up on the ESS depth-gap finding from earlier today (see
+"ESS migration landed..." below). User independently computed a
+per-logger summary (`pct_na`, `last_obs`, `missing_tail`) and it
+matched my scratch analysis exactly, serial-for-serial and
+timestamp-for-timestamp. Cross-validated conclusion: 24 of 32
+non-excluded ESS loggers hit a shared storage/capacity limit around
+**2023-07-31 15:50–16:40** (a 50-minute spread, not independent
+failures) — `depth` goes `NA` at that point and never recovers for
+the rest of the file. The 4 loggers with zero NA were all pulled
+7/28–7/31, before the limit would have mattered. The deployment
+sheet's "Date Pulled" (into August/September for most) reflects
+physical retrieval, not when recording actually stopped.
+
+User asked to implement the fix. Decided to trim the trailing NA run
+in `R/read_water_logger_data.R` (the shared chokepoint both the
+Phase 1 recalibration and Phase 2 inundation-metrics pipelines
+already call) rather than patch `na.rm = TRUE` into
+`calculate_inundation_metrics()`'s quantile/duration calls — trimming
+reflects what the logger actually captured, while `na.rm` would
+conflate "logger died" with "briefly missing readings during a live
+deployment." After the existing deployment-window filter, the
+function now finds the last non-`NA` depth row and drops everything
+after it, `message()`-ing the serial, rows dropped, and the
+last-valid timestamp (same pattern as the Baro/`Exclude` messages in
+`read_water_logger_deployments()`). Errors clearly
+("has no valid depth readings in its deployment window") if a logger
+has zero valid readings, rather than silently returning an empty
+table. Added `@details`/updated `@return` roxygen.
+
+Added two tests to `tests/testthat/test-read_water_logger_data.R`:
+a trailing-NA-trim case (15 valid + 5 trailing NA → 15 rows, with
+`expect_message()`) and an all-NA case (expects the new error). Full
+suite passes (`devtools::load_all()` + `testthat::test_dir()`),
+`lintr::lint()` clean on both the function file and its test file.
+
+Re-ran both drivers: `logger_recalibration/01_quantify_recalibration.R`
+unaffected (ESS still 31 loggers quantified — it already worked
+before this fix, since Phase 1 doesn't hit the same `quantile()`
+code path). `inundation_metrics/01_calculate_metrics_and_combine.R`
+now processes ESS with zero errors: 32 rows (40 loggers − 8
+excluded). Combined `sites_combined.Rds` total is now 308 rows
+(was 276 — oth 41, peg 77, rr 39, wel 41, wes 78, ess 32). Unresolved
+issue 3 in `dev/workplan.md` is now closed.
+
+Cleaned up scratch analysis scripts (`dev/scratch/`) used along the
+way — nothing committed from them.
+
+### ESS migration landed; wired in, found a new Phase 2 blocker
+
+User finished migrating ESS to the `YYYY_MM_DD` layout
+(`water_logger/2023_07_07/`) and populated its `ess_2023_07_07_
+deployments.csv` with the same `Exclude` column convention as WES
+(8 rows flagged, all with contamination notes — `Mud`, `Spider`,
+`Spider nest in logger`, `Mud in logger`).
+
+ESS wasn't actually wired into the pipeline yet despite the
+Phase 2 checklist's claim that it "would pick up automatically":
+`inundation_metrics/paths.yml`'s `site` parameter enum
+(`parameters: site: [...]`) didn't list `ess`, and `selected_sites`
+in both `inundation_metrics/01_calculate_metrics_and_combine.R` and
+`logger_recalibration/01_quantify_recalibration.R` was hardcoded to
+the other 5 sites. Added `ess` to all three.
+
+While verifying, found one bad deployment row: Map ID 10 / SN
+21440241 had `Northings = "Mud"` (a note that had clearly landed in
+the wrong column) instead of a coordinate, which crashed Phase 1 and
+Phase 2 for the *entire* ESS deployment (not just that row) —
+`readr` coerced the mixed-type column to NA for that cell, and
+`sf`/`quantile()`-adjacent code downstream doesn't tolerate missing
+coordinates. Verified the hypothesis in a scratch copy (not the real
+file) before reporting it: setting that row's `Exclude` to `TRUE`
+made the NA disappear from the processed table. User fixed the real
+file themselves: restored the correct northing, added `"Mud? Was
+stored as the Northing"` to `Notes`, and set `Exclude = TRUE` for
+that row too (my recommendation, given 3 other rows in the same file
+already use bare `"Mud"` notes + `Exclude = TRUE` for the same
+contamination issue — this one's note likely got typed into the
+wrong cell rather than being a one-off clerical slip).
+
+With that fixed, Phase 1 (`01_quantify_recalibration.R`) now runs
+clean for ESS: 31 loggers quantified, 8 excluded via `Exclude`.
+
+Phase 2 (`calculate_inundation_metrics()`) still fails for ESS, with
+a different and unrelated problem: `quantile(data$depth[data$wet],
+probs = c(.75))` errors with "missing values and NaN's not allowed
+if 'na.rm' is FALSE". Investigated and found nearly every
+non-excluded ESS logger has a block of blank `Sensor Depth` readings
+*mid*-deployment (not just before/after it, which the existing
+deployment-window filter already handles correctly) — e.g. SN
+20388822 (deployed 7/7–9/1/2023) reads fine through 7/31 16:46 then
+goes blank for an extended stretch while still inside the window.
+NA fraction of in-window readings ranges ~4%–60% across the 28
+loggers checked. Spot-checked OTH/WEL/RED calibrated files for
+comparison: zero such gaps. This looks like an ESS-specific
+equipment/recording issue, not a bug in the new `Exclude` handling
+or in `read_water_logger_deployments()`.
+
+Asked the user whether to make `calculate_inundation_metrics()`
+tolerate this (`na.rm = TRUE` in the quantile/duration calls) or
+hold off; they want to investigate the gaps (field notes/logger
+logs) before deciding, since the gaps could mean something more is
+wrong (e.g. a wrong pulled date, a logger that should be excluded)
+rather than being safe to just average over. No code change made for
+this — tracked as unresolved issue 3 in `dev/workplan.md`. ESS is
+not yet in `inundation_metrics/Data/sites_combined.Rds` (still 276
+rows, same 5 sites as before) pending that decision.
+
+Cleaned up all scratch files/directories (`dev/scratch/`) used for
+the investigation — nothing committed from them.
+
+### Added optional `Exclude` column support to deployment files
+
+Addressed unresolved issue 2 in `dev/workplan.md`: WES's
+`2025_10_21` deployment sheet has 4 rows whose `Notes` column reads
+`"discard - ... do not use"` (Map ID 002/SN 21384665, 014b/SN
+21440247, 016/SN 21410928, 035/SN 21410933), with no way to act on
+that at read time.
+
+`R/read_water_logger_deployments.R` now checks for an optional
+`exclude` column (after the existing header lowercasing) right after
+the Baro-exclusion block. Coercion is flexible: logical `TRUE`/`FALSE`
+and numeric `1`/`0` go through `as.logical()`; character values are
+matched case-insensitively against `"1"`/`"true"`; blank/`NA` is
+treated as not-excluded. Matches get a `message()` reporting the count
+and serials dropped, mirroring the existing Baro-drop message. Since
+`exclude` was never added to `required_deployment_cols`, it's already
+excluded from the final `select(final_cols)` — no extra cleanup
+needed to keep it out of the returned table. Added a `@details` block
+documenting the convention.
+
+Added two test cases to
+`tests/testthat/test-read_water_logger_deployments.R`: one mixing
+character `"TRUE"`/`"FALSE"`/`NA`, one mixing numeric `1`/`0`/`NA`;
+both confirm the right rows drop and that `exclude` doesn't leak into
+the output columns. `lintr::lint()` clean.
+
+Decided with the user: header name `Exclude`, `TRUE`/`1` excludes,
+blank/`FALSE`/`0` includes. Per explicit instruction, the actual
+`wes_2025_10_21_deployments.csv` NAS file was not edited by me — the
+user populated the `Exclude` column by hand (`TRUE` on the 4 rows
+above, blank elsewhere).
+
+Re-ran `inundation_metrics/01_calculate_metrics_and_combine.R` to
+verify: console output showed `4 logger(s) excluded via deployment
+file's \`Exclude\` column: SN 21384665, 21440247, 21410928,
+21410933`, and the 4 serials correctly fell out of the per-logger
+calibrated-file processing loop too (reported as "missing from the
+deployments table", since they're no longer in the filtered
+deployment set). `inundation_metrics/Data/sites_combined.Rds`'s WES
+`2025_10_21` deployment dropped from 40 to 36 rows; combined total
+across all sites/deployments is now 276 rows (was 280 as of the
+Phase 2b verification). Unresolved issue 2 is now closed.
+
 ### Fixed pandoc discovery for Rscript/rmarkdown outside RStudio
 
 While verifying Phase 2b's knit, kept having to set `RSTUDIO_PANDOC`
