@@ -78,12 +78,21 @@ common_high_tides <- results$common_high_tides
 selected_files    <- results$selected_files
 all_peak_times    <- results$all_peak_times
 
-# Run folder processor
-d <- assess_water_logger_errors(calibrated_dir, deployments, common_high_tides, min_depth = min_depth)
+# The final summary table is built by 01_quantify_recalibration.R and
+# written next to the source data -- read it rather than recomputing
+# it here via assess_water_logger_errors()/prep_spatial_data().
+analysis_dir <- pathtools::get_path("analysis_dir", site = site,
+                                    date_deployed = date_deployed)
+summary_file <- file.path(analysis_dir, "recalibration_summary.csv")
 
+if (!file.exists(summary_file)) {
+   stop("recalibration_summary.csv not found at ", summary_file,
+       ". Run logger_recalibration/01_quantify_recalibration.R for ",
+       "this site/deployment first.")
+}
 
-# add lat lon and drop sites with NA
-spatial <- prep_spatial_data(d, deployments)
+spatial <- readr::read_csv(summary_file, show_col_types = FALSE,
+                           col_types = readr::cols(serial = readr::col_character()))
 
 
 # Table of loggers and their errors
@@ -180,7 +189,9 @@ the consensus water surface elevation across all high tides where the logger
 reported a depth of at least `r min_depth` meters.
 
 ```{r table}
-knitr::kable(spatial)
+spatial |>
+   select(-site, -deployment_date) |>
+   knitr::kable()
 
 ```
 

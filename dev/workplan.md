@@ -34,6 +34,7 @@ folder:
   two).
 
 **Decisions**:
+
 - Inundation metrics (Phase 0/2) stacks every deployment found for a
   site into one combined table per site, tagged by `deployment_date`
   — one shared path per site.
@@ -50,13 +51,13 @@ of this repo/plan.
 
 ## Migration status (as of 2026-12-15)
 
-| site | status |
-|------|--------|
-| OTH  | migrated, `2022_07_07` — working end to end |
-| WEL  | migrated, `2022_10_19` — working end to end; a second deployment (Nov 2025 field data) exists on the NAS but isn't yet in a `YYYY_MM_DD` folder with `deployments.*` naming, so it isn't discovered |
-| PEG  | migrated, both `2023_08_03` and `2025_10_28` — working end to end |
-| RED  | migrated, `2022_09_15` — through Phase 1; not yet Phase 2 |
-| WES  | migrated, both `2022_08_15` and `2025_10_21` — through Phase 1; not yet Phase 2 |
+| site | status                                                                                                                                                                                                                                                                                                                                 |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OTH  | migrated, `2022_07_07` — working end to end                                                                                                                                                                                                                                                                                            |
+| WEL  | migrated, `2022_10_19` — working end to end; a second deployment (Nov 2025 field data) exists on the NAS but isn't yet in a `YYYY_MM_DD` folder with `deployments.*` naming, so it isn't discovered.  2025 data hasn't been fully calibrated yet so is excluded from the anlaysis for now.                                             |
+| PEG  | migrated, both `2023_08_03` and `2025_10_28` — working end to end                                                                                                                                                                                                                                                                      |
+| RED  | migrated, `2022_09_15` — through Phase 1; not yet Phase 2                                                                                                                                                                                                                                                                              |
+| WES  | migrated, both `2022_08_15` and `2025_10_21` — through Phase 1; not yet Phase 2                                                                                                                                                                                                                                                        |
 | ESS  | migrated, `2023_07_07` (as of 2026-12-16) — working end to end (Phase 1 and Phase 2); deployment sheet's `Date Pulled`/`Time Pulled` trimmed to 7/28/2023 15:00 to cut off a barometric-compensation artifact found that day (originals preserved in `Original Date Pulled`/`Original Time Pulled`) — see `dev/worklog.md`, 2026-12-16 |
 
 See `dev/worklog.md` for the verification history behind this table.
@@ -161,6 +162,7 @@ zero PEG rows. Full raw-value survey across the 5 migrated sites:
 `chan`, `Pond`, `baro`.
 
 **Decided with the user**:
+
 - `chan` is a synonym of `Creek` (not a separate category).
 - `baro` (barometric/atmospheric-pressure reference logger, not a
   marsh position) gets its own canonical type, documented in the
@@ -170,6 +172,7 @@ zero PEG rows. Full raw-value survey across the 5 migrated sites:
   `calculate_inundation_metrics()`'s roxygen).
 
 **Plan**:
+
 1. Add `inundation_metrics/Data/types.txt` (tsv, like `sites.txt`):
    columns `type`, `label`, `description`. Canonical rows: `Plat`,
    `Edge`, `Ditch`, `Creek`, `Pond`, `Baro` (the last documented as
@@ -224,6 +227,7 @@ verification).
    but only 22 made it into the Phase 1 recalibration summary. Need to
    understand why so many are dropped — doesn't look fully explained
    by the usual missing-deployment-time skips.
+
 2. **WES `2025_10_21` has notes flagging some loggers for exclusion**
    from analysis. Confirmed by inspection of
    `wes_2025_10_21_deployments.csv`'s `Notes` column: 4 rows read
@@ -231,15 +235,16 @@ verification).
    21440247), 016 (SN 21410928), 035 (SN 21410933). No other migrated
    deployment file (OTH, WEL, PEG × 2, RED, WES `2022_08_15`) has
    similar discard notes, so this is WES-`2025_10_21`-only for now.
-
+   
    **Decided with the user**: header `Exclude`; `TRUE` means exclude,
    blank/`FALSE` means include; numeric `1` means exclude, blank/`0`
    means include (both conventions coexist since different sheets
    may use either). The user will populate
    `wes_2025_10_21_deployments.csv`'s `Exclude` column by hand — **do
    not edit deployment data files**.
-
+   
    **Plan**:
+   
    1. [x] `R/read_water_logger_deployments.R`: optional `exclude`
       column check added after the Baro-exclusion block. See
       `dev/worklog.md`, 2026-12-16, "Added optional `Exclude` column
@@ -256,7 +261,7 @@ verification).
       `2025_10_21` deployment dropped from 40 to 36 rows, total across
       all sites/deployments now 276 (was 280). See `dev/worklog.md`,
       2026-12-16, for the full record.
-
+   
    **Status**: done.
 
 3. **ESS `2023_07_07`'s Phase 2 run crashes**: `calculate_inundation_metrics()`
@@ -272,7 +277,7 @@ verification).
    issue, mid-deployment disconnect, etc.) rather than a code bug or
    something `read_water_logger_deployments()`/the new `Exclude`
    column should handle.
-
+   
    **Investigation** (user + assistant, cross-checked independently):
    the NA block is a trailing run, not scattered gaps — once a
    logger's depth reads `NA`, it stays `NA` through the rest of the
@@ -283,7 +288,7 @@ verification).
    limit was hit around 2023-07-31 ~16:00 — the deployment sheet's
    "Date Pulled" (into August/September for most loggers) reflects
    physical retrieval, not when recording actually stopped.
-
+   
    **Decided with the user**: fix this as a general case in
    `read_water_logger_data()` (the shared chokepoint for both
    pipelines), not as an ESS-specific patch — trim any trailing run
@@ -291,7 +296,7 @@ verification).
    in `calculate_inundation_metrics()` (which would conflate "ran out
    of storage" with "briefly missing readings during a live
    deployment").
-
+   
    **Implemented**: `read_water_logger_data()` now finds the last
    non-`NA` depth row after the existing deployment-window filter and
    drops everything after it, with a `message()` reporting the
@@ -301,14 +306,69 @@ verification).
    tests in `tests/testthat/test-read_water_logger_data.R` (trailing
    trim; all-`NA` error) — full suite passes, `lintr::lint()` clean
    on both changed files.
-
+   
    Re-ran both drivers: Phase 1 unaffected (same 31-logger quantify
    result), Phase 2 now processes ESS with **zero errors** — 32 rows
    (40 loggers − 8 excluded). Combined total across all sites/
    deployments is now 308 rows (was 276). See `dev/worklog.md`,
    2026-12-16, for the full record.
-
+   
    **Status**: done.
+
+## Phase 5 — Simplify `recalibration_report.Rmd` to read 01's output
+
+`01_quantify_recalibration.R` already builds the final `spatial`
+summary table (via `assess_water_logger_errors()` +
+`prep_spatial_data()`) and writes it to each deployment's
+`{analysis_dir}/recalibration_summary.csv`. `recalibration_report.Rmd`
+independently recomputes the exact same `spatial` table instead of
+reading that file — this phase removes that duplication.
+
+The Rmd still needs `deployments`, `common_high_tides`, and
+`selected_files` for its plots (`map_logger_error()`,
+`plot_high_tides()`, `plot_all_loggers_with_high_tides()`), so
+`read_water_logger_deployments()` and `find_common_high_tides()` stay
+in the Rmd — only the `assess_water_logger_errors()` /
+`prep_spatial_data()` call that builds `spatial` is replaced.
+
+**Decided with the user**: drop `site`/`deployment_date` (added by 01
+before writing the CSV) from the final displayed table, since they're
+redundant within a single-site/deployment report. If the CSV doesn't
+exist yet (01 hasn't been run for that site/deployment),
+`stop()` with a message pointing at `01_quantify_recalibration.R`
+rather than falling back to recomputing.
+
+**Plan**:
+
+- [x] `logger_recalibration/recalibration_report.Rmd`, "process data"
+  chunk: keep `calibrated_dir`, `deployment_file`, `deployments`, and
+  the `find_common_high_tides()` call + its three extracted outputs
+  (`common_high_tides`, `selected_files`, `all_peak_times`). Remove
+  `d <- assess_water_logger_errors(...)` and
+  `spatial <- prep_spatial_data(d, deployments)`; replace with
+  resolving `analysis_dir` via `pathtools::get_path("analysis_dir",
+  site = site, date_deployed = date_deployed)` and reading
+  `recalibration_summary.csv` from it with `readr::read_csv()`,
+  `stop()`-ing with a clear message if the file is missing.
+- [x] Final display chunk (`knitr::kable(spatial)`): drop `site` and
+  `deployment_date` columns before display (`select(-site,
+  -deployment_date)`).
+- [x] `R/spatial_plotting.R`'s `map_logger_error()` (line 49): fix
+  `if(!all(c("lat", "lon") %in% names(d)))` to check its own
+  `selected_data` argument instead of a global `d` — it currently
+  "works" only because the Rmd happened to leave a global `d` around
+  from `assess_water_logger_errors()`; once that's removed this would
+  error with `object 'd' not found`.
+- [x] `lintr::lint()` on `R/spatial_plotting.R` (the only changed `.R`
+  file; the Rmd isn't covered by lintr) — no new hits from the change
+  itself (pre-existing style debt in the rest of the file left alone).
+- [x] Render the report for one already-working deployment
+  (`wel`/`2022_10_19`) via a direct `rmarkdown::render()` call to
+  confirm it knits clean and reads `recalibration_summary.csv`
+  correctly — succeeded with no errors.
+
+**Status**: done. See `dev/worklog.md`, 2026-12-16, for the full
+change record.
 
 ## Deferred (tracked, not part of this plan)
 

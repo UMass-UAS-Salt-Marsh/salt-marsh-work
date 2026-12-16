@@ -46,8 +46,11 @@ prep_spatial_data <- function(selected_data, deployments = NULL) {
 map_logger_error <- function(selected_data, deployments,    
                              opacity = 1, max_radius_pixels = 50) {
    
-   if(!all(c("lat", "lon") %in% names(d)))
+   if(!all(c("lat", "lon") %in% names(selected_data))) {
       d <- prep_spatial_data(selected_data, deployments)
+   } else {
+      d <- selected_data
+   }
    
    # Custom palette: red at low yellow at neutral and blue at high
    magnitude <- max(abs(d$mean_wse_diff))

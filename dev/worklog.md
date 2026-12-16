@@ -18,6 +18,57 @@ reading it in full.
 
 ## 2026-12-16 — branch five-site-hydrology
 
+### Simplified recalibration_report.Rmd to read 01's output instead of recomputing it
+
+`01_quantify_recalibration.R` already builds the final `spatial`
+summary table (`assess_water_logger_errors()` + `prep_spatial_data()`)
+and writes it to each deployment's `{analysis_dir}/
+recalibration_summary.csv`. `recalibration_report.Rmd`'s "process
+data" chunk independently recomputed the exact same table instead of
+reading that file. The Rmd still needs `deployments`,
+`common_high_tides`, and `selected_files` for its plots
+(`map_logger_error()`, `plot_high_tides()`,
+`plot_all_loggers_with_high_tides()`), so `read_water_logger_deployments()`
+and `find_common_high_tides()` stay in the Rmd -- only the
+`assess_water_logger_errors()`/`prep_spatial_data()` call building
+`spatial` was replaced.
+
+Changes: `logger_recalibration/recalibration_report.Rmd`'s "process
+data" chunk now resolves `analysis_dir` via `pathtools::get_path()`
+and reads `recalibration_summary.csv` with `readr::read_csv()`
+(forcing `serial` to character to avoid readr guessing it numeric),
+`stop()`-ing with a message pointing at `01_quantify_recalibration.R`
+if the file doesn't exist yet. The final `knitr::kable(spatial)`
+chunk now drops the `site`/`deployment_date` columns the CSV carries
+(redundant within a single-site/deployment report) before display.
+Decided with the user: error out rather than falling back to
+recomputing if the CSV is missing, to actually eliminate the
+duplicated logic path rather than keeping it as a fallback.
+
+Also fixed a bug in `R/spatial_plotting.R`'s `map_logger_error()`
+(line 49) surfaced by this change: `if(!all(c("lat", "lon") %in%
+names(d)))` checked a global `d` instead of its own `selected_data`
+argument. It "worked" only by accident, because the Rmd always left a
+global `d` lying around from the now-removed
+`assess_water_logger_errors()` call; once that's gone this would
+error with `object 'd' not found`. Fixed to check `names(selected_data)`
+and assign `d` in both branches.
+
+Verified: `lintr::lint("R/spatial_plotting.R")` shows no new hits from
+the change (pre-existing style debt elsewhere in the file left alone,
+per the "don't lint untouched code" rule). Full test suite passes (40/40)
+when run with `tidyverse` attached -- noted that `testthat::test_dir()`
+run via a bare `Rscript -e` without first attaching `tidyverse` fails
+7 tests with "could not find function" errors; this is a pre-existing
+environment quirk (confirmed via `git stash`), not something this
+change caused, and doesn't reproduce when tidyverse is loaded first
+(as it is via `library(tidyverse)` in any normal driver/session).
+Rendered `recalibration_report.Rmd` end-to-end for `wel`/`2022_10_19`
+(already migrated, working end to end) via a direct
+`rmarkdown::render()` call -- knitted clean with no errors, confirming
+the CSV read-back and the `map_logger_error()` fix both work; test
+output file deleted afterward.
+
 ### Diagnosed and trimmed an ESS-wide barometric-compensation artifact
 
 Followed up on the earlier ESS trailing-NA-storage-limit fix: user
