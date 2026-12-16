@@ -18,6 +18,62 @@ reading it in full.
 
 ## 2026-12-16 — branch five-site-hydrology
 
+### Diagnosed and trimmed an ESS-wide barometric-compensation artifact
+
+Followed up on the earlier ESS trailing-NA-storage-limit fix: user
+noticed (and I independently confirmed) a second, unrelated problem
+in the same deployment -- a sudden, persistent ~0.05-0.06 m downward
+depth shift. Checked all 40 loggers (via `read_logger()`'s unfiltered
+output, not just a handful): every single one shows the identical
+shift at the identical timestamp, **2023-07-28 17:20:00** in the
+calibrated files' own stated time zone (`GMT-04:00`/EDT per each
+file's header) -- I initially misreported this as 13:20 EDT by
+double-applying a timezone conversion that wasn't needed (R's
+`lubridate::parse_date_time()` stores the file's clock digits as-is
+under a `tz = "UTC"` label without actually shifting them, so the
+printed "17:20:00" already *is* the file's own local reading;
+corrected once I verified it with a direct check).
+
+Investigated the likely cause with the user: recovered the shared
+barometric-compensation reference logger's serial (21078983 --
+embedded in every calibrated file's header as `LGR S/N: 21078983` in
+the `Abs Pres Barom.` column; not recorded anywhere in the deployment
+sheet) and found it's a reused general-inventory logger (also
+deployed as a position logger at RR 2022, OTH 2021, WES 2021 and
+2025_10_21, PEG 2025_10_28, and ESS itself in 2021), not a dedicated
+station -- no raw/calibrated file for it exists inside the ESS
+2023_07_07 folder at all. Tested the user's "retrieved and moved to
+~200ft elevation (UMass)" theory directly: the embedded
+`Abs Pres Barom.` column stays flat (~101.1-102.1 kPa) across
+2023-07-24 through 2023-07-31 with no sustained shift, which doesn't
+support a literal relocation of that logger -- it's each position
+logger's own `Abs Pres` column that steps down simultaneously,
+pointing more toward a processing/export-side artifact than a
+hardware event, though the exact mechanism was never fully
+confirmed. Documented the full finding (reference serial, onset,
+observed effect, open questions) directly in
+`U:/projects/uas_veg/sites/ess/water_logger/2023_07_07/readme.txt`
+(a NAS file, not under version control).
+
+User chose to handle this via the deployment sheet rather than new
+code: edited `ess_2023_07_07_deployments.csv` to set every logger's
+`Date Pulled`/`Time Pulled` to `7/28/2023 15:00:00` (a conservative
+~2h20m margin before the 17:20:00 onset; logger SN 21078987, whose
+real pulled time was already earlier than the cutoff, was left
+alone), preserving the original values in two new columns,
+`Original Date Pulled`/`Original Time Pulled`. This reuses
+`process_logger()`'s existing deployment-window filter with no code
+changes needed. Re-ran both drivers to confirm: Phase 1
+(`01_quantify_recalibration.R`) unchanged (31 loggers quantified, 8
+excluded); Phase 2 (`01_calculate_metrics_and_combine.R`) processes
+cleanly with no errors and, notably, no trailing-NA-trim messages
+this time (the new cutoff falls well before the storage-limit onset
+found earlier, so that code path no longer triggers for this
+deployment). `sites_combined.Rds` unchanged at 32 ESS rows / 308
+total -- same counts as before, now backed by data trimmed of the
+suspect post-7/28 readings instead of the full-but-questionable
+record.
+
 ### Split `read_water_logger_data()` into `read_logger()` + `process_logger()`
 
 User wants to QC the raw calibrated logger files directly without
