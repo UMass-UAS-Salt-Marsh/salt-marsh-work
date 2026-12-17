@@ -370,6 +370,84 @@ rather than falling back to recomputing.
 **Status**: done. See `dev/worklog.md`, 2026-12-16, for the full
 change record.
 
+## Phase 6 — Filter consensus high tides by proportion of peak elevation
+
+From looking at PEG `2025_10_28`'s per-logger drill-down reports: the
+discrepancy between a logger's water surface elevation and the
+consensus looks smaller on higher (spring-like) high tides and bigger
+on lower (neap-like) ones. This phase adds a pre-filter on *which*
+common high tides get counted in the per-logger error stats, based on
+how close each tide's consensus elevation is to the deployment's peak
+— prior to, and independent from, the separate adjustment-criteria
+discussion (n > 8, ratio threshold, geographic pattern) for deciding
+whether to actually shift a logger's elevation.
+
+**Requested behavior**: a new `min_tide_fraction` parameter (default
+`0`, meaning "keep everything," i.e. today's behavior unchanged). A
+value like `0.9` keeps only common high tides whose consensus
+elevation is at least 90% of the deployment's peak consensus
+elevation, dropping lower tides from the per-logger stats entirely.
+
+**Decided with the user**: peak is `max(mean_wse)` over *all* retained
+`common_high_tides` rows, including the ±2 padding points (not
+restricted to "official" tide instants) — and filtering applies
+per-instant (each `date_time` row kept/dropped independently by
+comparing its own `mean_wse` to that max), not per official-tide
+cluster. This avoids threading `find_common_high_tides()`'s
+official/padding distinction into `assess_water_logger_errors()` at
+all, keeping the signature change to just the one new parameter.
+Name: `min_tide_fraction`.
+
+**Where it fits**: in `R/assess_water_logger_errors.R`, after the
+existing `group_by(date_time) |> mutate(mean_wse = ..., sd_wse = ...,
+difference_wse = ...)` step (line ~91) and before the `consensus`
+data frame is built (line ~96) — so the filter applies consistently
+to both the persisted `consensus` output and the per-logger
+`mean_wse_diff`/`sd_wse_diff`/`n`/`ratio` summary, which are both
+derived from `data` after this point.
+
+```r
+if (min_tide_fraction > 0) {
+   peak_wse <- max(data$mean_wse, na.rm = TRUE)
+   data <- filter(data, mean_wse >= min_tide_fraction * peak_wse)
+}
+```
+
+The `min_tide_fraction > 0` guard (rather than relying on `mean_wse >=
+0 * peak_wse` to be a no-op at the default) makes `0` an exact,
+behavior-preserving no-op regardless of whether elevations happen to
+be negative at a given site.
+
+**Plan**:
+
+1. `R/assess_water_logger_errors.R`: add `min_tide_fraction = 0`
+   parameter; insert the filter above; update roxygen `@param`/
+   `@details`.
+2. `logger_recalibration/01_quantify_recalibration.R`: add a
+   top-level `min_tide_fraction` variable (next to `min_depth`) and
+   pass it through to `assess_water_logger_errors()`.
+3. `R/rerun_recalibration.R`: add a `min_tide_fraction = 0` parameter,
+   passed through the same way as `min_depth`.
+4. Tag the summary/consensus CSVs with the `min_tide_fraction` value
+   used (alongside the existing `site`/`deployment_date` tagging in
+   `01_quantify_recalibration.R`/`rerun_recalibration()`), so a reader
+   of `recalibration_summary.csv` later can tell whether/how this
+   filter was applied for that run.
+5. `tests/testthat/test-assess_water_logger_errors.R`: extend the
+   existing 2-high-tide fixture with a third, lower-elevation common
+   high tide, and add a case asserting that a `min_tide_fraction`
+   high enough to exclude it drops that tide from both `summary`
+   (lower `n`) and `consensus`, while `min_tide_fraction = 0`
+   (default) keeps all 3 (unchanged from current behavior).
+6. `lintr::lint()` the 3 changed/touched `.R` files; re-run the full
+   test suite.
+7. Not changing: `recalibration_report.Rmd`/`logger_detail_report.Rmd`
+   — both only read already-computed/written CSVs, so nothing in them
+   depends on how those CSVs were filtered upstream.
+
+**Status**: done. See `dev/worklog.md`, 2026-12-17, for the full
+change record.
+
 ## Deferred (tracked, not part of this plan)
 
 - Equivalent `pathtools` rewiring for

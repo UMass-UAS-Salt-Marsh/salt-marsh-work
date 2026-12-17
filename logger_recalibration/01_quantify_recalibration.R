@@ -13,6 +13,7 @@ invisible(
 pathtools::set_path_scheme("inundation_metrics/paths.yml")
 
 min_depth <- 0.1
+min_tide_fraction <- 0
 
 # Read in standard site table with site abbreviation and name. `site`
 # is the lowercase code shared by the lidar and hydrology pipelines
@@ -62,7 +63,9 @@ for (i in seq_len(nrow(sites))) {
                                          min_depth = min_depth)
          results <- assess_water_logger_errors(calibrated_dir, deployments,
                                                tides$common_high_tides,
-                                               min_depth = min_depth)
+                                               min_depth = min_depth,
+                                               min_tide_fraction =
+                                                  min_tide_fraction)
 
          consensus <- results$consensus
          # Marks official high tides, as opposed to the +/-2 10-minute
@@ -87,8 +90,10 @@ for (i in seq_len(nrow(sites))) {
 
       spatial$site <- site
       spatial$deployment_date <- date_deployed
+      spatial$min_tide_fraction <- min_tide_fraction
       consensus$site <- site
       consensus$deployment_date <- date_deployed
+      consensus$min_tide_fraction <- min_tide_fraction
 
       # Written per deployment, on the NAS, near the source data --
       # not combined across deployments, not committed to the repo

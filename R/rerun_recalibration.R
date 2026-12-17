@@ -11,6 +11,9 @@
 #'    matching a subdirectory under the site's `water_logger_root`.
 #' @param min_depth Minimum logger depth (meters) passed through to
 #'    [find_common_high_tides()] and [assess_water_logger_errors()].
+#' @param min_tide_fraction Passed through to
+#'    [assess_water_logger_errors()]; see its `@param` for details.
+#'    Default `0` keeps every common high tide.
 #' @param render_report If `TRUE` (the default), also renders
 #'    `logger_recalibration/recalibration_report.Rmd` to
 #'    `analysis_dir`. The report re-derives its own
@@ -51,9 +54,9 @@
 #' rerun_recalibration("peg", "2023_08_03")
 #' }
 rerun_recalibration <- function(site, date_deployed, min_depth = 0.1,
-                                render_report = TRUE, type_synonyms = NULL,
-                                calibrated_dir = NULL, analysis_dir = NULL,
-                                deployment_file = NULL) {
+                                min_tide_fraction = 0, render_report = TRUE,
+                                type_synonyms = NULL, calibrated_dir = NULL,
+                                analysis_dir = NULL, deployment_file = NULL) {
 
    if (is.null(type_synonyms)) {
       type_synonyms <- readr::read_tsv(
@@ -84,7 +87,8 @@ rerun_recalibration <- function(site, date_deployed, min_depth = 0.1,
                                    min_depth = min_depth)
    results <- assess_water_logger_errors(calibrated_dir, deployments,
                                          tides$common_high_tides,
-                                         min_depth = min_depth)
+                                         min_depth = min_depth,
+                                         min_tide_fraction = min_tide_fraction)
 
    consensus <- results$consensus
    # Marks official high tides, as opposed to the +/-2 10-minute
@@ -97,8 +101,10 @@ rerun_recalibration <- function(site, date_deployed, min_depth = 0.1,
    spatial <- prep_spatial_data(results$summary, deployments)
    spatial$site <- site
    spatial$deployment_date <- date_deployed
+   spatial$min_tide_fraction <- min_tide_fraction
    consensus$site <- site
    consensus$deployment_date <- date_deployed
+   consensus$min_tide_fraction <- min_tide_fraction
 
    dir.create(analysis_dir, recursive = TRUE, showWarnings = FALSE)
    summary_file <- file.path(analysis_dir, "recalibration_summary.csv")

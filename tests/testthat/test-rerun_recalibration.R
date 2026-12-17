@@ -68,6 +68,8 @@ test_that("rerun_recalibration() writes CSVs tagged with site/date", {
    expect_true(all(is.finite(result$spatial$mean_wse_diff)))
    expect_true(all(result$spatial$site == "test_site"))
    expect_true(all(result$spatial$deployment_date == "2023_01_01"))
+   expect_true(all(result$spatial$min_tide_fraction == 0))
+   expect_true(all(result$consensus$min_tide_fraction == 0))
 
    # 2 official high tides, each surviving with its +/-2 padding
    # points (5 each) since all 3 loggers cover the full window.

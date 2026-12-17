@@ -48,3 +48,55 @@ test_that("assess_water_logger_errors() computes ratio as abs(mean)/sd", {
    expect_equal(consensus$mean_wse, c(11, 11.5))
    expect_equal(consensus$sd_wse, c(sd(c(10, 12)), sd(c(11, 12))))
 })
+
+test_that("assess_water_logger_errors() filters by min_tide_fraction", {
+   times <- seq(as.POSIXct("2023-01-01 00:00:00", tz = "UTC"),
+                by = "10 min", length.out = 10)
+   common_high_tides <- times[1:3]
+
+   # Elevation 9/11, as above. Water surface elevation (elevation +
+   # depth) at the 3 common high tides:
+   #   tide 1: (10, 12),   mean = 11
+   #   tide 2: (11, 12),   mean = 11.5  (the deployment's peak)
+   #   tide 3: (9.15, 11.15), mean = 10.15 (a lower, neap-like tide)
+   path_a <- make_logger_csv("11111111",
+                             times, depths = c(1, 2, 0.15, rep(1, 7)))
+   path_b <- make_logger_csv("22222222",
+                             times, depths = c(1, 1, 0.15, rep(1, 7)))
+   on.exit(unlink(c(path_a, path_b)))
+
+   deployments <- tibble::tibble(
+      serial = c("11111111", "22222222"),
+      date_time_deployed = as.POSIXct("2022-12-31 23:55:00", tz = "UTC"),
+      date_time_pulled = as.POSIXct("2023-01-01 04:00:00", tz = "UTC"),
+      elevation = c(9, 11),
+      type = c("Plat", "Plat")
+   )
+
+   # Default (0) keeps every common high tide -- today's behavior.
+   default_result <- assess_water_logger_errors(dirname(path_a), deployments,
+                                                common_high_tides,
+                                                min_depth = 0.1)
+   expect_equal(nrow(default_result$consensus), 3)
+   result_a_default <- default_result$summary[
+      default_result$summary$serial == "11111111",
+   ]
+   expect_equal(result_a_default$n, 3)
+
+   # 10.15 / 11.5 =~ 0.883, so a fraction above that drops tide 3 but
+   # keeps tides 1 and 2.
+   filtered_result <- assess_water_logger_errors(dirname(path_a),
+                                                 deployments,
+                                                 common_high_tides,
+                                                 min_depth = 0.1,
+                                                 min_tide_fraction = 0.95)
+   consensus <- filtered_result$consensus
+   expect_equal(nrow(consensus), 2)
+   expect_equal(consensus$mean_wse, c(11, 11.5))
+
+   result_a_filtered <- filtered_result$summary[
+      filtered_result$summary$serial == "11111111",
+   ]
+   expect_equal(result_a_filtered$n, 2)
+   expect_equal(result_a_filtered$mean_wse_diff, -0.75)
+})

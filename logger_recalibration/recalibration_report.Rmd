@@ -191,7 +191,7 @@ reported a depth of at least `r min_depth` meters.
 
 ```{r table}
 spatial |>
-   select(-site, -deployment_date) |>
+   select(-site, -deployment_date, -min_tide_fraction) |>
    knitr::kable()
 
 ```

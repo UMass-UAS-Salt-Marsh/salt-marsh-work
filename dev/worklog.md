@@ -18,6 +18,61 @@ reading it in full.
 
 ## 2026-12-17 — branch five-site-hydrology
 
+### Added min_tide_fraction to filter out low (neap-like) consensus high tides
+
+From looking at PEG `2025_10_28`'s per-logger drill-down reports: the
+user noticed logger/consensus discrepancies look smaller on higher
+high tides and bigger on lower ones. Added a pre-filter, independent
+of (and prior to) the separate elevation-adjustment-criteria
+discussion (n > 8, ratio threshold, geographic pattern), to drop
+lower-elevation common high tides from the per-logger error stats
+entirely. See `dev/workplan.md`, Phase 6, for the full design
+discussion (peak basis, per-instant vs. per-cluster filtering, and
+naming were each discussed and decided with the user before
+implementing).
+
+- **`R/assess_water_logger_errors.R`**: new `min_tide_fraction = 0`
+  parameter (default keeps every common high tide, i.e. unchanged
+  behavior). When `> 0`, computes `peak_wse = max(mean_wse)` over all
+  retained common-high-tide rows (including the +/-2 padding points,
+  not just official tide instants) right after the per-`date_time`
+  consensus is computed, then drops any row below
+  `min_tide_fraction * peak_wse` -- each row (official or padding)
+  evaluated independently, not as a cluster -- before building both
+  the persisted `consensus` table and the per-logger summary stats,
+  so both reflect the same filtered set. Updated roxygen `@param`.
+- **`logger_recalibration/01_quantify_recalibration.R`**: added a
+  top-level `min_tide_fraction <- 0` variable (next to `min_depth`),
+  passed through to `assess_water_logger_errors()`; tags both output
+  CSVs with the value used (alongside the existing `site`/
+  `deployment_date` tagging) for traceability.
+- **`R/rerun_recalibration.R`**: added the same `min_tide_fraction = 0`
+  parameter, passed through and tagged the same way.
+- **`logger_recalibration/recalibration_report.Rmd`**: the final
+  table's `select(-site, -deployment_date)` now also drops
+  `-min_tide_fraction`, since the new tagging column would otherwise
+  show up repeated on every displayed row (same reasoning as the
+  existing `site`/`deployment_date` exclusion). No other changes --
+  the report only reads already-computed/written CSVs, so nothing
+  else in it depends on how they were filtered upstream.
+  `logger_detail_report.Rmd` needed no change: its one table of
+  `consensus` columns already whitelists which ones to display.
+- **`tests/testthat/test-assess_water_logger_errors.R`**: new test
+  case extends the existing 2-logger fixture with a third, lower
+  common high tide; asserts `min_tide_fraction = 0` (default) keeps
+  all 3 tides unchanged, while `0.95` drops the lower one from both
+  `consensus` and the per-logger `n`/stats.
+- **`tests/testthat/test-rerun_recalibration.R`**: added assertions
+  that `min_tide_fraction` is tagged (as `0`, the default used) onto
+  both the returned `spatial` and `consensus`.
+- Verified: full suite passes (`library(tidyverse)`, `library(pracma)`,
+  `library(VulnToolkit)`, `library(sf)` attached); `lintr::lint()`
+  clean on all changed `.R`/test files and on the touched line of
+  `recalibration_report.Rmd`. Spot-checked against real data (PEG
+  `2025_10_28`, writing to a temp `analysis_dir` rather than
+  overwriting the real output): `min_tide_fraction = 0` gave the same
+  235 consensus rows as before (unaffected); `0.8` dropped it to 31.
+
 ### Filtered logger_detail_report.Rmd's detail table/plot by depth
 
 `logger_detail_report.Rmd`'s per-tide difference-from-consensus table

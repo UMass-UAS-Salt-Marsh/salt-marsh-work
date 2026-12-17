@@ -13,6 +13,18 @@ logger_data_file_pattern <- "^[[:digit:]]+.*\\.(xlsx|csv)$"
 #' @param min_depth Numeric. Minimum valid depth (meters) (default = 0.1)
 #' @param min_count Minimum number of observations above `min_depth` required
 #' to include in calibration.
+#' @param min_tide_fraction Numeric in `[0, 1]` (default `0`, which
+#'    keeps every common high tide -- today's behavior). A common
+#'    high tide is dropped unless its across-logger consensus
+#'    `mean_wse` is at least `min_tide_fraction` times the deployment's
+#'    peak consensus `mean_wse` (the max over all retained common
+#'    high tides, including the +/-2 padding points
+#'    [find_common_high_tides()] adds around each official tide).
+#'    Each common-high-tide row is evaluated on its own `mean_wse`,
+#'    independent of its neighboring padding points. Intended to drop
+#'    lower (e.g. neap-like) tides where logger discrepancies tend to
+#'    be noisier, prior to and independent of any later decision about
+#'    whether to use the result to adjust a logger's elevation.
 #' @return A list with two elements: `summary`, a data frame of
 #'    per-logger water surface elevation stats for all valid files,
 #'    and `consensus`, a data frame with one row per common high
@@ -21,8 +33,9 @@ logger_data_file_pattern <- "^[[:digit:]]+.*\\.(xlsx|csv)$"
 #'    compute a single logger's difference from the consensus
 #'    without re-reading every other logger's file).
 #' @export
-assess_water_logger_errors <- function(calibrated_dir, deployments, 
-                                       common_high_tides, min_depth  = 0.1) {
+assess_water_logger_errors <- function(calibrated_dir, deployments,
+                                       common_high_tides, min_depth  = 0.1,
+                                       min_tide_fraction = 0) {
   
    
    # List files
@@ -89,6 +102,14 @@ assess_water_logger_errors <- function(calibrated_dir, deployments,
          difference_wse = water_surface_elevation - mean_wse
       ) %>%
       ungroup()
+
+   # Drop common high tides too far below the deployment's peak
+   # consensus elevation (e.g. lower, neap-like tides where logger
+   # discrepancies tend to be noisier) -- see @param min_tide_fraction.
+   if (min_tide_fraction > 0) {
+      peak_wse <- max(data$mean_wse, na.rm = TRUE)
+      data <- filter(data, mean_wse >= min_tide_fraction * peak_wse)
+   }
 
    # Per-tide consensus (across all loggers), for the per-logger
    # drill-down report to compare a single logger against without
