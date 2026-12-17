@@ -18,6 +18,30 @@ reading it in full.
 
 ## 2026-12-17 — branch five-site-hydrology
 
+### Filtered logger_detail_report.Rmd's detail table/plot by depth
+
+`logger_detail_report.Rmd`'s per-tide difference-from-consensus table
+and plot weren't filtering out high tides where the logger's own
+recorded depth was too low to trust -- i.e. where it may have been
+above water rather than actually submerged -- unlike the main
+`recalibration_report.Rmd`/`assess_water_logger_errors()`, which
+already exclude those via `min_depth`. A near-dry reading there could
+show up as a spurious outlier in the drill-down view.
+
+- **`logger_recalibration/logger_detail_report.Rmd`**: turned
+  `min_depth` into a report param (default `0.1`, matching the main
+  report's fixed `min_depth`) in place of a hardcoded local variable
+  of the same value, and added `filter(depth > min_depth)` to the
+  `detail` tibble after the `consensus` join, so filtered tides drop
+  out of both the difference table and plot.
+- **`logger_recalibration/render_logger_detail.R`**: updated the
+  ad hoc example target from `wel`/`2022_10_19`/`20358395` to
+  `peg`/`2023_08_03`/`21666923` (the logger being investigated now).
+- Verified: re-rendered the report for `peg`/`2023_08_03`/`21666923`
+  with the new filter -- knits cleanly. (No new/changed lint hits on
+  the lines this touched; the file has pre-existing style debt
+  elsewhere, left untouched per convention.)
+
 ### Added rerun_recalibration() as a reusable single-deployment rerun
 
 Turned the throwaway script used to rerun PEG 2023_08_03 (below) into

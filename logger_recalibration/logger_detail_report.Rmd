@@ -5,7 +5,8 @@ date: "2026-12-16"
 params:
    site: "wel"
    date_deployed: "2022_10_19"
-   serial: "20358395"
+   serial: "21666923"
+   min_depth: 0.1
 ---
 
 
@@ -57,7 +58,6 @@ site <- tolower(site)
 stopifnot(site %in% sites$site)
 
 site_name <- sites$site_name[sites$site == site]
-min_depth <- 0.1
 serial <- as.character(serial)
 
 # Canonical logger-type lookup, see inundation_metrics/Data/types.txt
@@ -139,9 +139,12 @@ detail <- tide_series |>
    left_join(consensus, by = "date_time") |>
    mutate(difference_wse = water_surface_elevation - mean_wse,
           n_sd = difference_wse / sd_wse) |>
-   arrange(date_time)
+   arrange(date_time) |>
+   filter(depth > min_depth)
 
 official_high_tides <- consensus$date_time[consensus$is_official]
+
+
 ```
 
 ## `r site_name`: logger `r serial`
