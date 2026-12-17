@@ -94,6 +94,27 @@ outlier logger) is expected to come up again.
   earlier run (39 of 40 loggers processed, same single expected error
   for the excluded serial, report rendered).
 
+### Reran PEG 2023_08_03 recalibration after excluding an outlier logger
+
+User hand-edited `peg_2023_08_03_deployments.csv` on the NAS to mark
+serial `20389386` as excluded (an extreme outlier). Reran the
+recalibration data step and report for just that one deployment
+(via a throwaway script replicating `01_quantify_recalibration.R`'s
+and `02_render_recalibration_reports.R`'s per-deployment logic for
+`site = "peg"`, `date_deployed = "2023_08_03"`, deleted after use --
+no changes to the numbered driver scripts).
+
+- Confirmed `read_water_logger_deployments()` dropped the excluded
+  serial (message: "1 logger(s) excluded via deployment file's
+  `Exclude` column: SN 20389386"; 39 of 40 loggers remain).
+- Regenerated `recalibration_summary.csv` and
+  `recalibration_consensus.csv` in
+  `.../peg/water_logger/2023_08_03/analysis/` from the 39 remaining
+  loggers (the one pre-existing processing error, for serial
+  `20389386` itself being "missing from the deployments table", is
+  expected now that it's excluded).
+- Re-rendered `recalibration_report.html` in the same directory.
+
 ### Documented and tested add_exclude_column()
 
 Added roxygen documentation and a test file for
