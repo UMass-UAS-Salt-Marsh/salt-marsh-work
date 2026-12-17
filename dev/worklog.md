@@ -16,6 +16,39 @@ reading it in full.
 
 ---
 
+## 2026-12-17 — branch five-site-hydrology
+
+### Documented and tested add_exclude_column()
+
+Added roxygen documentation and a test file for
+`R/add_exclude_column.R` (the function itself had already been
+written, untracked, before this session). It adds a blank `Exclude`
+column to an existing water logger deployment `.csv` file by editing
+the raw text lines (append `,Exclude` to the header, `,` to every
+other line) rather than round-tripping through a data frame, so
+existing formatting is untouched; it verifies the edit round-trips
+cleanly before swapping the file in, keeping the pre-edit file as a
+`*_original.csv` backup. This is the write-side companion to
+`read_water_logger_deployments()`'s existing `Exclude`-column support.
+
+- **`R/add_exclude_column.R`**: added full roxygen docs
+  (`@param`/`@details`/`@return`/`@examples`); fixed whitespace/style
+  (trailing whitespace, missing spaces around parens, line length)
+  to pass `lintr::lint()` cleanly; corrected a stale comment that
+  described the verification step as checking a data-frame
+  round-trip when it's actually a plain-text comparison; minor
+  readability tweaks (added spaces after `message()`'s `:`, explicit
+  `invisible(NULL)` returns). No logic changes.
+- **`tests/testthat/test-add_exclude_column.R`** (new): covers the
+  success path (header/rows gain the new column, original content is
+  preserved in the backup file, the new column reads back as blank
+  rather than literal text), the already-has-`Exclude` no-op path,
+  and three error paths (nonexistent file, non-`.csv` extension, a
+  stale backup already present).
+- Verified: full suite passes (added 10 new assertions across 5
+  `test_that()` blocks, no failures), `lintr::lint()` clean on both
+  files.
+
 ## 2026-12-16 — branch five-site-hydrology
 
 ### Implemented the per-logger drill-down report
