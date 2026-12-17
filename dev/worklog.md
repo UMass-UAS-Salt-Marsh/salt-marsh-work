@@ -18,6 +18,37 @@ reading it in full.
 
 ## 2026-12-17 — branch five-site-hydrology
 
+### Embedded min_tide_fraction in rerun_recalibration()'s report filename; ran a 3-value sweep for PEG 2025_10_28
+
+So comparing different `min_tide_fraction` values for the same
+deployment doesn't overwrite the previous run's report.
+
+- **`R/rerun_recalibration.R`**: the rendered report's `output_file`
+  is now `sprintf("recalibration_report_mtf%s.html",
+  min_tide_fraction)` instead of the fixed
+  `"recalibration_report.html"`. The two CSVs (`recalibration_summary
+  .csv`/`recalibration_consensus.csv`) keep their fixed names, since
+  `recalibration_report.Rmd` itself reads them under those exact
+  names -- so each `rerun_recalibration()` call still overwrites
+  them with whatever `min_tide_fraction` it was just called with.
+  Updated roxygen `@return` to document this.
+- Ran `rerun_recalibration("peg", "2025_10_28", min_tide_fraction =
+  x)` for `x` in `0.7, 0.8, 0.9`, then once more at the default (`0`)
+  to restore the canonical (unfiltered) CSVs/consensus for this
+  deployment. Consensus row counts: 235 (unfiltered) -> 97 (0.7) -> 31
+  (0.8) -> 19 (0.9), confirming the filter tightens as expected.
+  Reports landed at `.../peg/water_logger/2025_10_28/analysis/
+  recalibration_report_mtf{0.7,0.8,0.9}.html`; the restore pass left
+  `recalibration_summary.csv`/`recalibration_consensus.csv` back at
+  their unfiltered values (same as before this sweep) plus a
+  `recalibration_report_mtf0.html` that duplicates the existing
+  `recalibration_report.html` (the latter untouched, from the
+  regular batch driver).
+- Verified: `lintr::lint()` clean on `R/rerun_recalibration.R`; full
+  `test-rerun_recalibration.R` still passes (uses `render_report =
+  FALSE`, so unaffected by the filename change, but confirms nothing
+  else broke).
+
 ### Added min_tide_fraction to filter out low (neap-like) consensus high tides
 
 From looking at PEG `2025_10_28`'s per-logger drill-down reports: the

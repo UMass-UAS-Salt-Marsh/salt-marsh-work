@@ -45,7 +45,12 @@
 #'    also written to `recalibration_summary.csv`), `consensus` (the
 #'    per-common-high-tide consensus, also written to
 #'    `recalibration_consensus.csv`), and `report_path` (the rendered
-#'    report's path, or `NULL` if `render_report = FALSE`).
+#'    report's path, or `NULL` if `render_report = FALSE`). The
+#'    report's filename embeds `min_tide_fraction` (e.g.
+#'    `recalibration_report_mtf0.8.html`) so rerunning with a
+#'    different value doesn't overwrite an earlier comparison run;
+#'    the two CSVs keep fixed names and so are still overwritten each
+#'    run (the main report reads them under those fixed names).
 #' @export
 #'
 #' @examples
@@ -119,7 +124,8 @@ rerun_recalibration <- function(site, date_deployed, min_depth = 0.1,
       report_path <- rmarkdown::render(
          input       = "logger_recalibration/recalibration_report.Rmd",
          params      = list(site = site, date_deployed = date_deployed),
-         output_file = "recalibration_report.html",
+         output_file = sprintf("recalibration_report_mtf%s.html",
+                               min_tide_fraction),
          output_dir  = analysis_dir,
          envir       = new.env(parent = globalenv()),
          quiet       = TRUE
