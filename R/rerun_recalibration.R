@@ -13,7 +13,7 @@
 #'    [find_common_high_tides()] and [assess_water_logger_errors()].
 #' @param min_tide_fraction Passed through to
 #'    [assess_water_logger_errors()]; see its `@param` for details.
-#'    Default `0` keeps every common high tide.
+#'    Default `0.9`; `0` keeps every common high tide.
 #' @param render_report If `TRUE` (the default), also renders
 #'    `logger_recalibration/recalibration_report.Rmd` to
 #'    `analysis_dir`. The report re-derives its own
@@ -45,12 +45,7 @@
 #'    also written to `recalibration_summary.csv`), `consensus` (the
 #'    per-common-high-tide consensus, also written to
 #'    `recalibration_consensus.csv`), and `report_path` (the rendered
-#'    report's path, or `NULL` if `render_report = FALSE`). The
-#'    report's filename embeds `min_tide_fraction` (e.g.
-#'    `recalibration_report_mtf0.8.html`) so rerunning with a
-#'    different value doesn't overwrite an earlier comparison run;
-#'    the two CSVs keep fixed names and so are still overwritten each
-#'    run (the main report reads them under those fixed names).
+#'    report's path, or `NULL` if `render_report = FALSE`).
 #' @export
 #'
 #' @examples
@@ -59,7 +54,7 @@
 #' rerun_recalibration("peg", "2023_08_03")
 #' }
 rerun_recalibration <- function(site, date_deployed, min_depth = 0.1,
-                                min_tide_fraction = 0, render_report = TRUE,
+                                min_tide_fraction = 0.9, render_report = TRUE,
                                 type_synonyms = NULL, calibrated_dir = NULL,
                                 analysis_dir = NULL, deployment_file = NULL) {
 
@@ -124,8 +119,7 @@ rerun_recalibration <- function(site, date_deployed, min_depth = 0.1,
       report_path <- rmarkdown::render(
          input       = "logger_recalibration/recalibration_report.Rmd",
          params      = list(site = site, date_deployed = date_deployed),
-         output_file = sprintf("recalibration_report_mtf%s.html",
-                               min_tide_fraction),
+         output_file = "recalibration_report.html",
          output_dir  = analysis_dir,
          envir       = new.env(parent = globalenv()),
          quiet       = TRUE

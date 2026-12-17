@@ -52,9 +52,13 @@ test_that("rerun_recalibration() writes CSVs tagged with site/date", {
 
    type_synonyms <- tibble::tibble(type = "Plat", synonym = "Plat")
 
+   # min_tide_fraction = 0 explicitly, decoupling this orchestration/
+   # tagging test from whatever rerun_recalibration()'s default is --
+   # the filter itself has its own dedicated coverage in
+   # test-assess_water_logger_errors.R.
    result <- rerun_recalibration(
       site = "test_site", date_deployed = "2023_01_01",
-      min_depth = 0.1, render_report = FALSE,
+      min_depth = 0.1, min_tide_fraction = 0, render_report = FALSE,
       type_synonyms = type_synonyms, calibrated_dir = calibrated_dir,
       analysis_dir = analysis_dir, deployment_file = deployment_file
    )

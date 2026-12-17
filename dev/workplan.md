@@ -448,6 +448,11 @@ be negative at a given site.
 **Status**: done. See `dev/worklog.md`, 2026-12-17, for the full
 change record.
 
+**Update**: after comparing `0.7`/`0.8`/`0.9` side by side for PEG
+`2025_10_28`, the user picked `0.9` as the new default (was `0`). See
+`dev/worklog.md`, 2026-12-17, "Made min_tide_fraction = 0.9 the
+default...".
+
 ## Deferred (tracked, not part of this plan)
 
 - Equivalent `pathtools` rewiring for

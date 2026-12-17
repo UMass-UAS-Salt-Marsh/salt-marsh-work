@@ -18,6 +18,76 @@ reading it in full.
 
 ## 2026-12-17 — branch five-site-hydrology
 
+### Made min_tide_fraction = 0.9 the default, added candidate_adjustment flag, sorted the report table by SD
+
+Follow-up to the 0.7/0.8/0.9 comparison sweep below: the user picked
+`0.9`, finalized the elevation-adjustment criteria thresholds first
+discussed at the very start of this `min_tide_fraction`/adjustment-
+criteria work (n and ratio), and asked for the report's per-logger
+table sorted by SD descending.
+
+- **`R/assess_water_logger_errors.R`**: `min_tide_fraction`'s default
+  changed from `0` to `0.9`. Added `min_n_for_adjustment = 10` and
+  `min_ratio_for_adjustment = 1.5` parameters and a new
+  `candidate_adjustment` logical column (`!is.na(ratio) & n >=
+  min_n_for_adjustment & ratio >= min_ratio_for_adjustment`) to the
+  per-logger `summary` table -- the quantitative half of the 3-part
+  adjustment criteria discussed earlier (n, ratio, and a geographic-
+  pattern check left to manual review, e.g. via `map_logger_error()`,
+  not encoded here). Read `n`/`ratio` thresholds as inclusive
+  (`>=`) -- please flag if either was meant to be a strict `>`.
+  Also added `candidate_adjustment = FALSE` to the "dropped due to
+  depth" fallback rows so `rbind()` still has matching columns.
+  Updated roxygen `@param`/`@return`.
+- **`R/spatial_plotting.R`**: `prep_spatial_data()`'s `summarise()`
+  whitelist (`mean_wse_diff`/`sd_wse_diff`/`ratio`/`n`) now also
+  carries `candidate_adjustment = first(candidate_adjustment)`
+  through -- it's an explicit column whitelist, so the new column
+  would otherwise have been silently dropped before reaching
+  `recalibration_summary.csv`.
+- **`R/rerun_recalibration.R`**: `min_tide_fraction` default changed
+  to `0.9` to match; reverted the prior commit's report-filename
+  change back to the fixed `"recalibration_report.html"`, since a
+  single settled default no longer needs per-value filenames.
+- **`logger_recalibration/01_quantify_recalibration.R`**: top-level
+  `min_tide_fraction` variable changed from `0` to `0.9`.
+- **`logger_recalibration/recalibration_report.Rmd`**: added
+  `spatial <- arrange(spatial, desc(sd_wse_diff))` right after reading
+  `recalibration_summary.csv`, so both table chunks that display
+  `spatial` (the abbreviated preview near the top and the full table
+  near the bottom) inherit the same SD-descending order with one
+  change. `candidate_adjustment` shows up automatically in the full
+  table (not added to the abbreviated preview's explicit column
+  whitelist, which also excludes `ratio`).
+- **Tests**: `test-assess_water_logger_errors.R` -- the two existing
+  `min_tide_fraction` cases now pass `min_tide_fraction = 0`
+  explicitly (previously relied on the old default); added a case
+  confirming the *new* default (0.9) also drops the fixture's lower
+  tide; added a new `test_that()` for `candidate_adjustment` covering
+  both the n and ratio thresholds independently (using overridden
+  thresholds against the existing small fixture, rather than building
+  a new one just to reach real n/ratio values >= the real defaults).
+  `test-spatial_plotting.R`'s fixture gained a `candidate_adjustment`
+  column (required now that `prep_spatial_data()` selects it) with an
+  assertion it survives the join. `test-rerun_recalibration.R` now
+  passes `min_tide_fraction = 0` explicitly, decoupling that
+  orchestration test from the new default.
+- Verified: full suite passes (`library(tidyverse)`, `library(pracma)`,
+  `library(VulnToolkit)`, `library(sf)` attached); `lintr::lint()`
+  clean on every changed line. Re-ran `rerun_recalibration("wel",
+  "2022_10_19")` for real: 15 of 38 loggers flagged
+  `candidate_adjustment = TRUE`, table in the rendered HTML confirmed
+  sorted by SD descending and showing the new column.
+- Cleanup: deleted the 4 `recalibration_report_mtf*.html` sweep files
+  from `.../peg/water_logger/2025_10_28/analysis/` (no longer useful
+  now that `0.9` is the settled default and the filename-embedding
+  change was reverted), then re-ran `rerun_recalibration("peg",
+  "2025_10_28")` with the new default so that deployment's canonical
+  `recalibration_summary.csv`/`recalibration_consensus.csv`/
+  `recalibration_report.html` reflect `min_tide_fraction = 0.9`
+  (19 consensus rows) instead of the `0` they were left at by the
+  earlier sweep's restore pass.
+
 ### Embedded min_tide_fraction in rerun_recalibration()'s report filename; ran a 3-value sweep for PEG 2025_10_28
 
 So comparing different `min_tide_fraction` values for the same

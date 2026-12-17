@@ -24,7 +24,8 @@ test_that("assess_water_logger_errors() computes ratio as abs(mean)/sd", {
    )
 
    result <- assess_water_logger_errors(dirname(path_a), deployments,
-                                        common_high_tides, min_depth = 0.1)
+                                        common_high_tides, min_depth = 0.1,
+                                        min_tide_fraction = 0)
 
    # Per-time-step differences from the mean:
    # t1: wse = (10, 12), mean = 11 -> diff = (-1, 1)
@@ -73,15 +74,17 @@ test_that("assess_water_logger_errors() filters by min_tide_fraction", {
       type = c("Plat", "Plat")
    )
 
-   # Default (0) keeps every common high tide -- today's behavior.
-   default_result <- assess_water_logger_errors(dirname(path_a), deployments,
-                                                common_high_tides,
-                                                min_depth = 0.1)
-   expect_equal(nrow(default_result$consensus), 3)
-   result_a_default <- default_result$summary[
-      default_result$summary$serial == "11111111",
+   # min_tide_fraction = 0 keeps every common high tide.
+   unfiltered_result <- assess_water_logger_errors(dirname(path_a),
+                                                   deployments,
+                                                   common_high_tides,
+                                                   min_depth = 0.1,
+                                                   min_tide_fraction = 0)
+   expect_equal(nrow(unfiltered_result$consensus), 3)
+   result_a_unfiltered <- unfiltered_result$summary[
+      unfiltered_result$summary$serial == "11111111",
    ]
-   expect_equal(result_a_default$n, 3)
+   expect_equal(result_a_unfiltered$n, 3)
 
    # 10.15 / 11.5 =~ 0.883, so a fraction above that drops tide 3 but
    # keeps tides 1 and 2.
@@ -99,4 +102,51 @@ test_that("assess_water_logger_errors() filters by min_tide_fraction", {
    ]
    expect_equal(result_a_filtered$n, 2)
    expect_equal(result_a_filtered$mean_wse_diff, -0.75)
+
+   # The new default (0.9) also drops tide 3 (10.15 / 11.5 =~ 0.883).
+   default_result <- assess_water_logger_errors(dirname(path_a), deployments,
+                                                common_high_tides,
+                                                min_depth = 0.1)
+   expect_equal(nrow(default_result$consensus), 2)
+})
+
+test_that("assess_water_logger_errors() flags candidate_adjustment", {
+   # Same fixture/values as the first test above: logger A has
+   # mean_wse_diff = -0.75, sd_wse_diff = sqrt(0.125), so
+   # ratio = abs(-0.75) / sqrt(0.125) =~ 2.12, n = 2.
+   times <- seq(as.POSIXct("2023-01-01 00:00:00", tz = "UTC"),
+                by = "10 min", length.out = 10)
+   common_high_tides <- times[1:2]
+
+   path_a <- make_logger_csv("11111111", times, depths = c(1, 2, rep(1, 8)))
+   path_b <- make_logger_csv("22222222", times, depths = c(1, 1, rep(1, 8)))
+   on.exit(unlink(c(path_a, path_b)))
+
+   deployments <- tibble::tibble(
+      serial = c("11111111", "22222222"),
+      date_time_deployed = as.POSIXct("2022-12-31 23:55:00", tz = "UTC"),
+      date_time_pulled = as.POSIXct("2023-01-01 04:00:00", tz = "UTC"),
+      elevation = c(9, 11),
+      type = c("Plat", "Plat")
+   )
+
+   get_flag_a <- function(min_n_for_adjustment, min_ratio_for_adjustment) {
+      result <- assess_water_logger_errors(
+         dirname(path_a), deployments, common_high_tides,
+         min_depth = 0.1, min_tide_fraction = 0,
+         min_n_for_adjustment = min_n_for_adjustment,
+         min_ratio_for_adjustment = min_ratio_for_adjustment
+      )
+      result$summary$candidate_adjustment[result$summary$serial ==
+                                             "11111111"]
+   }
+
+   # n = 2 meets a threshold of 2, and ratio =~ 2.12 meets 1.5 -> TRUE.
+   expect_true(get_flag_a(2, 1.5))
+   # n = 2 fails a threshold of 3, regardless of ratio.
+   expect_false(get_flag_a(3, 1.5))
+   # ratio =~ 2.12 fails a threshold of 3, regardless of n.
+   expect_false(get_flag_a(2, 3))
+   # The real defaults (n >= 10) fail for this 2-tide fixture.
+   expect_false(get_flag_a(10, 1.5))
 })

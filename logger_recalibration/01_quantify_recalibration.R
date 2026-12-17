@@ -13,7 +13,7 @@ invisible(
 pathtools::set_path_scheme("inundation_metrics/paths.yml")
 
 min_depth <- 0.1
-min_tide_fraction <- 0
+min_tide_fraction <- 0.9
 
 # Read in standard site table with site abbreviation and name. `site`
 # is the lowercase code shared by the lidar and hydrology pipelines

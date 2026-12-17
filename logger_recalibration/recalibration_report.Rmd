@@ -93,6 +93,7 @@ if (!file.exists(summary_file)) {
 
 spatial <- readr::read_csv(summary_file, show_col_types = FALSE,
                            col_types = readr::cols(serial = readr::col_character()))
+spatial <- arrange(spatial, desc(sd_wse_diff))
 
 
 # Table of loggers and their errors

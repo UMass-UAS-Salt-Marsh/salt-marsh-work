@@ -9,7 +9,8 @@ prep_spatial_data <- function(selected_data, deployments = NULL) {
       summarise(mean_wse_diff = first(mean_wse_diff),
                 sd_wse_diff = first(sd_wse_diff),
                 ratio = first(ratio),
-                n = first(n)) |>
+                n = first(n),
+                candidate_adjustment = first(candidate_adjustment)) |>
       ungroup() |>
       filter(!is.na(mean_wse_diff))
 

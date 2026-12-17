@@ -10,7 +10,8 @@ test_that("prep_spatial_data() joins lon/lat using singular easting/northing", {
       mean_wse_diff = c(0.1, 0.1, -0.2, -0.2),
       sd_wse_diff = c(0.05, 0.05, 0.03, 0.03),
       ratio = c(1, 1, 1, 1),
-      n = c(10, 10, 12, 12)
+      n = c(10, 10, 12, 12),
+      candidate_adjustment = c(FALSE, FALSE, TRUE, TRUE)
    )
 
    d <- prep_spatial_data(selected_data, deployments)
@@ -20,4 +21,6 @@ test_that("prep_spatial_data() joins lon/lat using singular easting/northing", {
    expect_equal(sort(d$serial), c("1", "2"))
    expect_equal(d$type[d$serial == "1"], "Plat")
    expect_equal(d$type[d$serial == "2"], "Edge")
+   expect_equal(d$candidate_adjustment[d$serial == "1"], FALSE)
+   expect_equal(d$candidate_adjustment[d$serial == "2"], TRUE)
 })
