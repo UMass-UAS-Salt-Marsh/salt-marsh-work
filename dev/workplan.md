@@ -453,6 +453,82 @@ change record.
 `dev/worklog.md`, 2026-12-17, "Made min_tide_fraction = 0.9 the
 default...".
 
+## Phase 7 — Incorporate recalibration into the inundation-metrics regression (sketch, not started)
+
+`logger_recalibration/` now produces a `use` column per logger per
+deployment (`recalibration_summary.csv`) saying whether that logger's
+elevation should get a correction (see `README.md`'s "Method"
+section), but nothing reads it yet — `inundation_metrics/` still uses
+each logger's raw surveyed `elevation` unconditionally. This phase is
+a design sketch for wiring that in, written up for discussion/sign-off
+before any code changes — not yet decided or implemented.
+
+**Manual-review status (as of 2026-12-17): only PEG has completed the
+third, manual criterion** (checking for a geographic pattern in the
+bias via `map_logger_error()` — see README). PEG's
+`do_not_recalibrate.csv` files reflect that review (11 serials blocked
+for `2023_08_03`); no other site/deployment has a
+`do_not_recalibrate.csv` yet, which today just means `blocked` is
+`FALSE` for everything there -- **not** that those loggers have been
+reviewed and cleared. For every site/deployment except PEG, `use ==
+candidate` right now is unreviewed, not vetted. Any wiring into the
+regression needs to either gate on review having happened, or the
+rollout needs to happen deployment-by-deployment as each one's review
+completes -- see "Open questions" below.
+
+**Mechanism** (the arithmetic, independent of where it's wired in):
+`calculate_water_surface_elevation()`
+(`R/calculate_water_surface_elevation.R:34`) computes
+`water_surface_elevation = elevation + depth`. A logger with
+`mean_wse_diff > 0` is reading, on average, `mean_wse_diff` higher
+than the consensus at common high tides -- since `depth` comes from
+the sensor and isn't adjustable, the correction assumes `elevation`
+is too high by that amount. So for a `use == TRUE` logger:
+
+```r
+corrected_elevation <- elevation - mean_wse_diff
+```
+
+**Where it could be wired in** (not decided):
+
+- **Option A** -- inside `read_water_logger_deployments()` (the
+  shared chokepoint both pipelines already call, where `Exclude` and
+  type-canonicalization already happen). Pro: one place, consistent
+  with existing precedent. Con: that function is about field data:
+  mixing in an analysis-side correction there blurs the same
+  boundary the `do_not_recalibrate.csv`-vs-deployments-column decision
+  (see "Deferred" below) was about keeping separate.
+- **Option B** -- a new, dedicated function (e.g.
+  `apply_recalibration_offsets(deployments, site, date_deployed)`)
+  that reads that deployment's `recalibration_summary.csv` and
+  adjusts `elevation` for `use == TRUE` rows, called from
+  `01_calculate_metrics_and_combine.R` right after
+  `read_water_logger_deployments()`. Pro: keeps the field-data/
+  analysis-judgment boundary clean, matches how `do_not_recalibrate`
+  itself was kept out of the deployments file. Likely the better fit,
+  but not yet confirmed with the user.
+
+**Open questions** (need the user's input before implementing):
+
+1. Should a missing `recalibration_summary.csv`/`do_not_recalibrate.csv`
+   for a site/deployment silently apply no correction (today's `use`
+   semantics), or should `inundation_metrics/` refuse to apply any
+   correction for a site/deployment until its manual review is
+   recorded somehow (a flag file? a column in `sites.txt`?) -- given
+   only PEG has actually been reviewed so far.
+2. Should this be an opt-in toggle (e.g. a parameter on
+   `calculate_inundation_metrics()`/the driver script) so the
+   corrected-elevation regression can be compared side by side against
+   the current uncorrected one, at least initially?
+3. Does a correction change `calculate_inundation_metrics()`'s
+   downstream outputs (inundation thresholds, duration stats) in a way
+   that needs revisiting, or does adjusting `elevation` upstream of
+   everything else already cover it cleanly?
+
+**Status**: not started -- sketch only, written up per
+`CLAUDE.md`'s "plan before implementing" for sign-off once the user
+wants to pick this up.
+
 ## Deferred (tracked, not part of this plan)
 
 - Equivalent `pathtools` rewiring for
@@ -463,20 +539,11 @@ default...".
   (no `runs.yml` entry) and OTH (no point cloud, photogrammetry DEM
   only) — needed before fill height can extend past RED.
 - Deciding whether/how to apply logger-recalibration offsets to
-  adjust elevations feeding the regression. **Decided (2026-12-17)**:
-  loggers that shouldn't be recalibrated (even if flagged as a
-  `candidate_adjustment`) will be listed in a new per-deployment file,
-  `<site>_<date_deployed>_do_not_recalibrate.csv`, living in each
-  deployment folder alongside `<site>_<date_deployed>_deployments.csv`
-  (same naming convention) rather than a column on the deployments
-  file itself — the deployments file is field data, this is an
-  analysis-side judgment made later from reviewing results. Expected
-  columns: logger serial and a reason. This is a naming/location
-  decision only — no code reads or writes this file yet; it isn't
-  wired into `logger_recalibration/` (which doesn't apply any
-  correction, only flags candidates) or into
-  `inundation_metrics/`. That wiring, once the recalibration-offset
-  question above is otherwise resolved, is this bullet's remaining
-  scope.
+  adjust elevations feeding the regression. The `do_not_recalibrate.csv`
+  file-layout decision and its wiring into `logger_recalibration/`
+  (producing `candidate`/`blocked`/`use`) are both done -- see
+  `dev/worklog.md`, 2026-12-17. What's left is wiring `use` into
+  `inundation_metrics/` itself: see Phase 7 above for the sketch
+  (mechanism, where it could go, open questions) -- not started.
 - Removing the repo-committed `inundation_metrics/Data/<SITE>/` raw
   copies once the NAS migration is confirmed complete.

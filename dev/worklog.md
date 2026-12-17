@@ -18,6 +18,33 @@ reading it in full.
 
 ## 2026-12-17 — branch five-site-hydrology
 
+### Added dev/workplan.md Phase 7: a sketch for wiring recalibration into the inundation_metrics regression
+
+Per the user's request, added a new "Phase 7" section to
+`dev/workplan.md` outlining how recalibration could be incorporated
+into the inundation-metrics regression: the arithmetic
+(`corrected_elevation <- elevation - mean_wse_diff`, derived from
+`calculate_water_surface_elevation()`'s `water_surface_elevation =
+elevation + depth`), two options for where to wire it in (inside
+`read_water_logger_deployments()` vs. a new dedicated function called
+from `01_calculate_metrics_and_combine.R`), and three open questions
+needing the user's input before implementing. Explicitly flagged that
+only PEG has completed the manual geographic-pattern review (the
+third adjustment criterion) as of 2026-12-17 -- every other
+site/deployment's `use == candidate` reflects no review having
+happened, not a review that cleared them. Also trimmed the related
+"Deferred" bullet, which still described the now-renamed
+`candidate_adjustment` column, to point at the new Phase 7 section
+instead of re-describing already-done work inline. No code changes --
+this is a sketch for discussion/sign-off, consistent with "plan
+before implementing."
+
+Confirmed there was nothing else to commit from rendering all 8
+deployments' reports earlier (`recalibration_report.html` lives on
+the NAS only, not tracked by git, per the existing Phase 1 decision)
+-- the only repo change from that step was the already-committed
+`recalibration_report.Rmd` paragraph move (commit `40f232a`).
+
 ### Moved the candidate/blocked/use symbology description above the map plot
 
 `recalibration_report.Rmd` described the map's black-dot/red-dot/
