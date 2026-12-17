@@ -463,6 +463,20 @@ default...".
   (no `runs.yml` entry) and OTH (no point cloud, photogrammetry DEM
   only) — needed before fill height can extend past RED.
 - Deciding whether/how to apply logger-recalibration offsets to
-  adjust elevations feeding the regression.
+  adjust elevations feeding the regression. **Decided (2026-12-17)**:
+  loggers that shouldn't be recalibrated (even if flagged as a
+  `candidate_adjustment`) will be listed in a new per-deployment file,
+  `<site>_<date_deployed>_do_not_recalibrate.csv`, living in each
+  deployment folder alongside `<site>_<date_deployed>_deployments.csv`
+  (same naming convention) rather than a column on the deployments
+  file itself — the deployments file is field data, this is an
+  analysis-side judgment made later from reviewing results. Expected
+  columns: logger serial and a reason. This is a naming/location
+  decision only — no code reads or writes this file yet; it isn't
+  wired into `logger_recalibration/` (which doesn't apply any
+  correction, only flags candidates) or into
+  `inundation_metrics/`. That wiring, once the recalibration-offset
+  question above is otherwise resolved, is this bullet's remaining
+  scope.
 - Removing the repo-committed `inundation_metrics/Data/<SITE>/` raw
   copies once the NAS migration is confirmed complete.

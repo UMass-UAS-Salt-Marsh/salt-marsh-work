@@ -18,6 +18,25 @@ reading it in full.
 
 ## 2026-12-17 — branch five-site-hydrology
 
+### Decided the do-not-recalibrate mechanism's file layout (no code changes)
+
+Discussed how to flag loggers that shouldn't get a recalibration
+elevation correction even if `candidate_adjustment` flags them —
+two options considered: a `do_not_recalibrate` column on the
+deployments file, or a separate table. The user prefers the separate
+table, since the deployments file represents field data and this is
+an analysis-side judgment made later.
+
+Decided: a new per-deployment file,
+`<site>_<date_deployed>_do_not_recalibrate.csv`, living in each
+deployment folder alongside `<site>_<date_deployed>_deployments.csv`
+(mirroring its naming convention), with columns for logger serial
+and a reason. This will eventually be wired into the
+`inundation_metrics/` regression pipeline (not
+`logger_recalibration/`, which only flags candidates and doesn't
+apply any correction) — explicitly deferred, no code changes made
+this session. Recorded in `dev/workplan.md`'s "Deferred" section.
+
 ### Rewrote README.md's Structure section, removed logger_recalibration/README.md
 
 Audited `README.md` against the actual code and found it stale: the
