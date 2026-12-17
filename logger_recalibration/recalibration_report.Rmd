@@ -188,11 +188,38 @@ to include a record in the calculations.
    
 The mean and standard deviation between a loggers water surface elevation and
 the consensus water surface elevation across all high tides where the logger
-reported a depth of at least `r min_depth` meters.
+reported a depth of at least `r min_depth` meters, sorted by SD diff.
+(descending).
+
+* `serial` — logger serial number.
+* `mean_wse_diff` — mean difference between this logger's water
+  surface elevation and the consensus elevation, across retained
+  common high tides.
+* `sd_wse_diff` — standard deviation of that difference.
+* `ratio` — `abs(mean_wse_diff) / sd_wse_diff`, the magnitude of the
+  difference in SD units.
+* `n` — number of common high tides retained for this logger.
+* `candidate` — `TRUE` if `n` and `ratio` both clear this project's
+  thresholds for an elevation correction (see the top-level README's
+  "Method" section); still requires a manual geographic-pattern check
+  before acting on it.
+* `blocked` — `TRUE` if this logger is listed in this deployment's
+  `do_not_recalibrate.csv` file, overriding `candidate` regardless of
+  its value.
+* `type`, `lat`, `lon`, `easting`, `northing` — logger metadata from
+  the deployment file.
+
+On the map above, a black dot marks a logger that's `candidate` and
+not `blocked` (the one actually used for an elevation correction); a
+solid red dot marks a blocked candidate (the override is in effect);
+a hollow red ring marks a blocked logger that wasn't a candidate
+anyway. No marker means neither `candidate` nor `blocked`.
 
 ```{r table}
 spatial |>
-   select(-site, -deployment_date, -min_tide_fraction) |>
+   select(-site, -deployment_date, -min_tide_fraction, -use) |>
+   mutate(candidate = ifelse(candidate, "TRUE", ""),
+          blocked = ifelse(blocked, "TRUE", "")) |>
    knitr::kable()
 
 ```

@@ -99,7 +99,7 @@ consensus elevation are kept for comparison.
 For each logger, the mean and SD of its difference from the
 consensus are then computed across its retained high tides.
 A logger is flagged as a candidate for an elevation correction (the
-`candidate_adjustment` column) only if both: it has at least
+`candidate` column) only if both: it has at least
 `min_n_for_adjustment` (default `10`) retained high tides, so the
 estimate isn't based on too few observations; and the ratio of its
 absolute mean difference to its SD is at least
@@ -111,17 +111,29 @@ surface rather than a true per-logger offset, so flagged loggers are
 still checked by eye on the map (`map_logger_error()`) before any
 correction is applied.
 
-* `01_quantify_recalibration.R` — batch-quantifies every site/
-  deployment, writing `recalibration_summary.csv`/
-  `recalibration_consensus.csv` to each deployment's `analysis/`
-  folder on the NAS.
+A logger can also be manually exempted from ever getting a
+correction, regardless of `candidate`, by listing it (with a reason)
+in that deployment's optional
+`<site>_<date_deployed>_do_not_recalibrate.csv` file (read by
+`read_do_not_recalibrate()`) -- this sets its `blocked` column.
+`use <- candidate & !blocked` is the single column the
+`inundation_metrics/` regression pipeline is meant to read. On the
+map, a black dot marks `use`, a solid red dot marks a blocked
+candidate (override in effect), and a hollow red ring marks a
+blocked logger that wasn't a candidate anyway.
+
+* `recalibrate()` (in `R/`) — quantifies one site/deployment, writing
+  `recalibration_summary.csv`/`recalibration_consensus.csv` to its
+  `analysis/` folder on the NAS, and (by default) renders
+  `recalibration_report.Rmd` there too. Use it directly to rerun just
+  one deployment, e.g. after hand-editing a deployment file's
+  `Exclude` column (`add_exclude_column()` adds a blank `Exclude`
+  column to a deployment file).
+* `01_quantify_recalibration.R` — calls `recalibrate()` for every
+  site/deployment found on the NAS (report rendering off).
 * `02_render_recalibration_reports.R` — batch-renders
-  `recalibration_report.Rmd` (the canonical per-deployment report,
-  parameterized by `site`/`date_deployed`) for every deployment.
-* `rerun_recalibration()` (in `R/`) — reruns both steps above for one
-  site/deployment, e.g. after hand-editing a deployment file's
-  `Exclude` column; `add_exclude_column()` adds a blank `Exclude`
-  column to a deployment file.
+  `recalibration_report.Rmd` for every deployment, without
+  recomputing its data (assumes `01` has already been run).
 * `logger_detail_report.Rmd`/`render_logger_detail.R` — per-logger
   drill-down report (zoomable full time series, difference from
   consensus over time) for investigating a specific logger flagged

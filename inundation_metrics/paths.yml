@@ -60,6 +60,14 @@ paths:
     template: "{@deployment_dir}/{site}_{date_deployed}_deployments.xlsx"
     type: file
 
+  # Optional per-deployment list of loggers that should never get an
+  # elevation correction even if assess_water_logger_errors() flags
+  # them as a candidate. Most deployments don't have one yet -- see
+  # read_do_not_recalibrate().
+  do_not_recalibrate_file:
+    template: "{@deployment_dir}/{site}_{date_deployed}_do_not_recalibrate.csv"
+    type: file
+
 # ---------------------------------------------------------------------
 # Parameter declarations
 # ---------------------------------------------------------------------

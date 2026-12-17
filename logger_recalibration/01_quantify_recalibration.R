@@ -36,6 +36,10 @@ type_synonyms <- readr::read_tsv("inundation_metrics/Data/type_synonyms.txt",
 # quantified and stacked, tagged with its own deployment_date. A site
 # whose water-logger data hasn't landed on the NAS yet (see
 # dev/workplan.md) is skipped rather than failing the whole run.
+# recalibrate() (in R/) does the actual per-deployment work
+# (quantify + write the CSVs); this loop just finds which
+# sites/deployments exist and calls it, so that logic isn't
+# duplicated here.
 result <- list()
 for (i in seq_len(nrow(sites))) {
    site <- sites$site[i]
@@ -49,68 +53,21 @@ for (i in seq_len(nrow(sites))) {
    }
 
    for (date_deployed in deployment_dates) {
-      message("Processing ", site, " (", site_name, "), ",
-              "deployment ", date_deployed)
-
-      out <- tryCatch({
-         calibrated_dir <- pathtools::get_path("calibrated_dir", site = site,
-                                               date_deployed = date_deployed)
-         deployment_file <- resolve_deployment_file(site, date_deployed)
-         deployments <- read_water_logger_deployments(deployment_file,
-                                                      type_synonyms)
-
-         tides <- find_common_high_tides(calibrated_dir, deployments,
-                                         min_depth = min_depth)
-         results <- assess_water_logger_errors(calibrated_dir, deployments,
-                                               tides$common_high_tides,
-                                               min_depth = min_depth,
-                                               min_tide_fraction =
-                                                  min_tide_fraction)
-
-         consensus <- results$consensus
-         # Marks official high tides, as opposed to the +/-2 10-minute
-         # padding points find_common_high_tides() adds around each --
-         # lets a per-logger drill-down report overlay only the
-         # official tide instants without re-deriving them.
-         consensus$is_official <- consensus$date_time %in%
-            tides$official_common_high_tides_clean
-
-         list(spatial = prep_spatial_data(results$summary, deployments),
-              consensus = consensus)
-      }, error = function(e) {
-         message("Skipping ", site, " deployment ", date_deployed,
-                 ": ", conditionMessage(e))
-         NULL
-      })
+      out <- tryCatch(
+         recalibrate(site, date_deployed, min_depth = min_depth,
+                     min_tide_fraction = min_tide_fraction,
+                     render_report = FALSE,
+                     type_synonyms = type_synonyms),
+         error = function(e) {
+            message("Skipping ", site, " deployment ", date_deployed,
+                    ": ", conditionMessage(e))
+            NULL
+         }
+      )
 
       if (is.null(out)) next
 
-      spatial <- out$spatial
-      consensus <- out$consensus
-
-      spatial$site <- site
-      spatial$deployment_date <- date_deployed
-      spatial$min_tide_fraction <- min_tide_fraction
-      consensus$site <- site
-      consensus$deployment_date <- date_deployed
-      consensus$min_tide_fraction <- min_tide_fraction
-
-      # Written per deployment, on the NAS, near the source data --
-      # not combined across deployments, not committed to the repo
-      # (see dev/workplan.md, Phase 1).
-      analysis_dir <- pathtools::get_path("analysis_dir", site = site,
-                                          date_deployed = date_deployed)
-      dir.create(analysis_dir, recursive = TRUE, showWarnings = FALSE)
-      readr::write_csv(
-         spatial,
-         file.path(analysis_dir, "recalibration_summary.csv")
-      )
-      readr::write_csv(
-         consensus,
-         file.path(analysis_dir, "recalibration_consensus.csv")
-      )
-
-      result[[length(result) + 1]] <- spatial
+      result[[length(result) + 1]] <- out$spatial
    }
 }
 

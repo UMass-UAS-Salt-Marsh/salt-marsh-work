@@ -37,7 +37,7 @@ logger_data_file_pattern <- "^[[:digit:]]+.*\\.(xlsx|csv)$"
 #'    review (e.g. via [map_logger_error()]).
 #' @return A list with two elements: `summary`, a data frame of
 #'    per-logger water surface elevation stats for all valid files
-#'    (including a `candidate_adjustment` logical column -- see
+#'    (including a `candidate` logical column -- see
 #'    `@param min_n_for_adjustment`/`min_ratio_for_adjustment`), and
 #'    `consensus`, a data frame with one row per common high tide
 #'    giving the across-logger `mean_wse`/`sd_wse` at that `date_time`
@@ -146,7 +146,7 @@ assess_water_logger_errors <- function(calibrated_dir, deployments,
          ratio = abs(mean_wse_diff / sd_wse_diff),
          # Quantitative half of the adjustment criteria -- see
          # @param min_n_for_adjustment/min_ratio_for_adjustment.
-         candidate_adjustment = !is.na(ratio) &
+         candidate = !is.na(ratio) &
             n >= min_n_for_adjustment & ratio >= min_ratio_for_adjustment
       )
 
@@ -160,7 +160,7 @@ assess_water_logger_errors <- function(calibrated_dir, deployments,
                        sd_wse_diff = NA,
                        n = 0,
                        ratio = NA,
-                       candidate_adjustment = FALSE))
+                       candidate = FALSE))
    }
    data <- logger_data
    

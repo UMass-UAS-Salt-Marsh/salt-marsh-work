@@ -110,7 +110,7 @@ test_that("assess_water_logger_errors() filters by min_tide_fraction", {
    expect_equal(nrow(default_result$consensus), 2)
 })
 
-test_that("assess_water_logger_errors() flags candidate_adjustment", {
+test_that("assess_water_logger_errors() flags candidate", {
    # Same fixture/values as the first test above: logger A has
    # mean_wse_diff = -0.75, sd_wse_diff = sqrt(0.125), so
    # ratio = abs(-0.75) / sqrt(0.125) =~ 2.12, n = 2.
@@ -137,8 +137,8 @@ test_that("assess_water_logger_errors() flags candidate_adjustment", {
          min_n_for_adjustment = min_n_for_adjustment,
          min_ratio_for_adjustment = min_ratio_for_adjustment
       )
-      result$summary$candidate_adjustment[result$summary$serial ==
-                                             "11111111"]
+      result$summary$candidate[result$summary$serial ==
+                                  "11111111"]
    }
 
    # n = 2 meets a threshold of 2, and ratio =~ 2.12 meets 1.5 -> TRUE.

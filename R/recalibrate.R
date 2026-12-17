@@ -1,8 +1,10 @@
-#' Rerun recalibration data processing and report for one deployment
+#' Quantify logger recalibration and render its report for one deployment
 #'
-#' Single-call convenience wrapper around the per-deployment logic
-#' duplicated across `logger_recalibration/01_quantify_recalibration.R`
-#' and `02_render_recalibration_reports.R`, for rerunning just one
+#' Single-call per-deployment pipeline: quantifies one site/
+#' deployment's logger errors and (by default) renders its report.
+#' `logger_recalibration/01_quantify_recalibration.R` calls this once
+#' per deployment to avoid duplicating the pipeline itself; this
+#' function is also useful on its own for rerunning just one
 #' site/deployment -- e.g. after hand-editing a deployment file's
 #' `Exclude` column to drop an outlier logger.
 #'
@@ -26,11 +28,13 @@
 #'    `inundation_metrics/Data/type_synonyms.txt` (see
 #'    [read_water_logger_deployments()]). Defaults to reading that
 #'    file; override for testing.
-#' @param calibrated_dir,analysis_dir,deployment_file Paths normally
-#'    resolved via [pathtools::get_path()]/[resolve_deployment_file()]
-#'    for `site`/`date_deployed`. Override any of them (e.g. to point
-#'    at a temporary directory) for testing; `NULL` (the default)
-#'    resolves them the normal way.
+#' @param calibrated_dir,analysis_dir,deployment_file,do_not_recalibrate_file
+#'    Paths normally resolved via
+#'    [pathtools::get_path()]/[resolve_deployment_file()] for
+#'    `site`/`date_deployed`. Override any of them (e.g. to point at a
+#'    temporary directory) for testing; `NULL` (the default) resolves
+#'    them the normal way. `do_not_recalibrate_file` need not exist --
+#'    see [read_do_not_recalibrate()].
 #'
 #' @details
 #' Assumes `pathtools::set_path_scheme("inundation_metrics/paths.yml")`
@@ -42,7 +46,9 @@
 #' deployment the caller already cares about.
 #'
 #' @return Invisibly, a list with `spatial` (the per-logger summary,
-#'    also written to `recalibration_summary.csv`), `consensus` (the
+#'    including `candidate`/`blocked`/`use` -- see
+#'    [prep_spatial_data()] -- also written to
+#'    `recalibration_summary.csv`), `consensus` (the
 #'    per-common-high-tide consensus, also written to
 #'    `recalibration_consensus.csv`), and `report_path` (the rendered
 #'    report's path, or `NULL` if `render_report = FALSE`).
@@ -51,12 +57,13 @@
 #' @examples
 #' \dontrun{
 #' pathtools::set_path_scheme("inundation_metrics/paths.yml")
-#' rerun_recalibration("peg", "2023_08_03")
+#' recalibrate("peg", "2023_08_03")
 #' }
-rerun_recalibration <- function(site, date_deployed, min_depth = 0.1,
-                                min_tide_fraction = 0.9, render_report = TRUE,
-                                type_synonyms = NULL, calibrated_dir = NULL,
-                                analysis_dir = NULL, deployment_file = NULL) {
+recalibrate <- function(site, date_deployed, min_depth = 0.1,
+                        min_tide_fraction = 0.9, render_report = TRUE,
+                        type_synonyms = NULL, calibrated_dir = NULL,
+                        analysis_dir = NULL, deployment_file = NULL,
+                        do_not_recalibrate_file = NULL) {
 
    if (is.null(type_synonyms)) {
       type_synonyms <- readr::read_tsv(
@@ -75,6 +82,11 @@ rerun_recalibration <- function(site, date_deployed, min_depth = 0.1,
    if (is.null(analysis_dir)) {
       analysis_dir <- pathtools::get_path(
          "analysis_dir", site = site, date_deployed = date_deployed
+      )
+   }
+   if (is.null(do_not_recalibrate_file)) {
+      do_not_recalibrate_file <- pathtools::get_path(
+         "do_not_recalibrate_file", site = site, date_deployed = date_deployed
       )
    }
 
@@ -98,7 +110,10 @@ rerun_recalibration <- function(site, date_deployed, min_depth = 0.1,
    consensus$is_official <- consensus$date_time %in%
       tides$official_common_high_tides_clean
 
-   spatial <- prep_spatial_data(results$summary, deployments)
+   blocked <- read_do_not_recalibrate(do_not_recalibrate_file)
+
+   spatial <- prep_spatial_data(results$summary, deployments,
+                                blocked_serials = blocked$serial)
    spatial$site <- site
    spatial$deployment_date <- date_deployed
    spatial$min_tide_fraction <- min_tide_fraction

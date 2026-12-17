@@ -18,6 +18,73 @@ reading it in full.
 
 ## 2026-12-17 — branch five-site-hydrology
 
+### Wired in do_not_recalibrate.csv, renamed recalibrate column to candidate/blocked/use, renamed rerun_recalibration() to recalibrate()
+
+Implemented the do-not-recalibrate mechanism decided earlier today:
+`read_do_not_recalibrate()` (new, `R/`) reads a deployment's optional
+`<site>_<date_deployed>_do_not_recalibrate.csv` (serial + reason
+columns), returning zero rows if the file doesn't exist. A new
+`do_not_recalibrate_file` pathtools template was added to
+`inundation_metrics/paths.yml`.
+
+`assess_water_logger_errors()`'s `recalibrate` column (added earlier
+today) was renamed to `candidate`. `prep_spatial_data()` gained a
+`blocked_serials` parameter: it now also computes `blocked` (serial
+in the do-not-recalibrate list) and `use <- candidate & !blocked` --
+the single column the `inundation_metrics/` regression pipeline is
+meant to consume later. `recalibrate()` (see rename below) resolves
+`do_not_recalibrate_file` via pathtools (overridable, like its other
+paths) and passes the blocked serials through.
+
+`map_logger_error()` now draws three small (2px) status markers
+instead of one: a black dot for `use`, a solid red dot for a blocked
+candidate (override in effect), and a hollow red ring for a blocked
+logger that wasn't a candidate anyway -- matching the labeling
+discussed with the user (candidate/blocked/use over a single 4-level
+label, to avoid collapsing TRUE-Blocked and FALSE-Blocked into one
+value). `recalibration_report.Rmd`'s final table drops `use` (derivable,
+meant for the other pipeline) and blanks `FALSE` for `candidate`/
+`blocked` for visual contrast with `TRUE`; its column-description
+bullets and the top-level `README.md`'s "Method" section were updated
+to match.
+
+Per the user's request to avoid duplicating the per-deployment
+pipeline logic between the two driver scripts,
+`01_quantify_recalibration.R` was refactored to just discover which
+sites/deployments exist on the NAS and call `recalibrate()` once per
+deployment (with `render_report = FALSE`) -- removing roughly 50
+lines of logic that used to be duplicated between it and the
+`recalibrate()`/`rerun_recalibration()` function. `rerun_recalibration()`
+was then renamed to `recalibrate()` (file and test file renamed via
+`git mv`) per the user's request, now that it's the one real
+per-deployment pipeline rather than a wrapper around duplicated code.
+
+Test coverage: renamed `recalibrate`/`candidate_adjustment` references
+in `test-assess_water_logger_errors.R`; `test-spatial_plotting.R`
+gained a new case for `blocked`/`use` via `blocked_serials`; new
+`test-read_do_not_recalibrate.R` covers the missing-file and
+existing-file cases; `test-recalibrate.R` gained a case verifying a
+`do_not_recalibrate_file` override blocks the right serial and a
+`blocked`/`use` assertion on the existing orchestration test (no file
+-> nothing blocked). Full suite passes, `lintr::lint()` clean on all
+new/changed lines (pre-existing style debt elsewhere in touched files
+left alone, per convention).
+
+Verified against real data: PEG `2023_08_03` already has a real
+`do_not_recalibrate.csv` on the NAS (11 serials, with reasons like
+"high in watershed. clustered with similar differences. Seems real.")
+-- re-running `recalibrate("peg", "2023_08_03")` correctly produced
+11 `blocked` (6 of them also `candidate`, i.e. red dot; 5 not, i.e.
+red ring), 23 `candidate`, 17 `use`, confirmed in both the written
+CSV and the rendered report's leaflet markers (1 black marker layer,
+2 red layers -- one solid, one hollow -- via direct inspection of the
+HTML's embedded JSON). Also ran the full `01_quantify_recalibration.R`
+batch across all sites/deployments with the refactored driver -- all
+8 deployments wrote successfully (one transient failure on PEG
+`2025_10_28` from a Windows file lock, Excel had
+`recalibration_summary.csv` open; resolved by closing it and
+rerunning just that one deployment via `recalibrate()`).
+
 ### Decided the do-not-recalibrate mechanism's file layout (no code changes)
 
 Discussed how to flag loggers that shouldn't get a recalibration
