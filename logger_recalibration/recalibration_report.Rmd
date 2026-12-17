@@ -125,12 +125,19 @@ over estimation.
    
 The size of the circle corresponds to the standard deviation (SD) in the
 difference with large circles indicating more variation.   SD ranged from
-`r  min(spatial$sd_wse_diff, na.rm = TRUE) |> signif(4)` 
+`r  min(spatial$sd_wse_diff, na.rm = TRUE) |> signif(4)`
 to
 `r  max(spatial$sd_wse_diff, na.rm = TRUE) |> signif(4)`.
-   
-   
-   
+
+A small (2px) marker is overlaid on top of some circles to show whether
+that logger would get an elevation correction: a black dot means yes (it
+met the criteria below and isn't blocked); a solid red dot means it met
+the criteria but is blocked from a correction anyway; a hollow red ring
+means it's blocked but wouldn't have met the criteria regardless. No
+marker means it neither met the criteria nor is blocked.
+
+
+
 ```{r interactive map, echo=FALSE, cache=FALSE}
    
    # This plots spatial logger error (red means mean_wse_diff is closer to 0):
@@ -209,11 +216,8 @@ reported a depth of at least `r min_depth` meters, sorted by SD diff.
 * `type`, `lat`, `lon`, `easting`, `northing` — logger metadata from
   the deployment file.
 
-On the map above, a black dot marks a logger that's `candidate` and
-not `blocked` (the one actually used for an elevation correction); a
-solid red dot marks a blocked candidate (the override is in effect);
-a hollow red ring marks a blocked logger that wasn't a candidate
-anyway. No marker means neither `candidate` nor `blocked`.
+See "Map of logger difference and standard deviation" above for what
+the map's black/red markers mean in terms of `candidate`/`blocked`.
 
 ```{r table}
 spatial |>

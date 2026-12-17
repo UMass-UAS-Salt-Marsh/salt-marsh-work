@@ -18,6 +18,18 @@ reading it in full.
 
 ## 2026-12-17 — branch five-site-hydrology
 
+### Moved the candidate/blocked/use symbology description above the map plot
+
+`recalibration_report.Rmd` described the map's black-dot/red-dot/
+red-ring markers only near the final table, well after the map
+itself. Added a plain-language paragraph describing the three
+markers directly above the "interactive map" chunk (right after the
+existing mean-difference/SD-circle-size explanation), and trimmed the
+near-duplicate explanation down by the table to a one-line pointer
+back up to that section, rather than repeating the same explanation
+twice in one report. Re-rendered `recalibrate("peg", "2023_08_03")`
+to confirm it knits cleanly with the new paragraph present.
+
 ### Wired in do_not_recalibrate.csv, renamed recalibrate column to candidate/blocked/use, renamed rerun_recalibration() to recalibrate()
 
 Implemented the do-not-recalibrate mechanism decided earlier today:
