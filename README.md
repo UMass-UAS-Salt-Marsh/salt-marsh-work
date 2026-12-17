@@ -51,50 +51,83 @@ precursor) and `lidar/`.
 
 Processes water-depth logger time series into per-logger inundation
 metrics, then fits regressions of inundation vs. logger elevation.
-Required data is included in the git repository.
+Site data lives on the NAS, not in the repo: `inundation_metrics/
+paths.yml` (via `pathtools`) resolves each site/deployment's files
+under `{sites_data_root}/{site}/water_logger/{date_deployed}/`, with
+`raw/` and `calibrated/` logger files and an `analysis/` output
+folder per deployment. The older `inundation_metrics/Data/<SITE>/`
+folders still committed to the repo predate this migration and are
+no longer read by either driver; removing them is a deferred
+cleanup.
 
-* `01_calculate_metrics_and_combine.R` — for each migrated site
-  (`rr`, `oth`, `wes`, `wel`, `peg`, with `ess` pending migration)
-  reads calibrated logger Excel files plus a deployment CSV,
-  calls `calculate_inundation_metrics()`,
-  and writes the combined result to
-  `inundation_metrics/Data/four_sites.Rds`.
-* `02_hydrology_regression_and_plots.Rmd` — consumes `four_sites.Rds`,
-  produces scatter plots and a per-site/per-response linear model
-  table (`Model_Coefficients.csv`).
+* `01_calculate_metrics_and_combine.R` — for each site in
+  `inundation_metrics/Data/sites.txt` with deployments found on the
+  NAS (`rr`, `oth`, `wes`, `wel`, `peg`, `ess`), reads calibrated
+  logger files plus a deployment file, calls
+  `calculate_inundation_metrics()`, and writes the combined result to
+  `inundation_metrics/Data/sites_combined.Rds`.
+* `02_hydrology_regression_and_plots.Rmd` — consumes
+  `sites_combined.Rds`, produces scatter plots and a per-site/per-
+  response linear model table (`Model_Coefficients.csv`).
 * Key shared functions: `calculate_inundation_metrics()`
-  (orchestrator),
-  `read_logger()` (reads one calibrated file, standardizing column
-  names and the various depth column names — `sensor_depth`,
-  `sensor_depth_brackish`, `water_level` — to `depth`; handles header
-  serial-number check and text-date recovery) and `process_logger()`
-  (calls `read_logger()`, then restricts the result to the logger's
-  deployment window),
-  `read_water_logger_deployments()` (handles both `Serial` and
-  `Serial #`, and both `dmy` and `mdy` date formats encountered
-  across sites).
+  (orchestrator); `read_logger()`/`process_logger()` (read one
+  calibrated file, standardize its depth column, restrict to the
+  logger's deployment window); `read_water_logger_deployments()`
+  (reads a deployment file, canonicalizes `type` via
+  `canonicalize_logger_type()`/`type_synonyms.txt`, and drops rows
+  flagged by an optional `Exclude` column).
 * Logger inundation threshold is hardcoded at `depth > 0.02` m.
   Metrics use `VulnToolkit::fld.dur()`, `dur.events()`, `fld.depth()`.
 
 ### `logger_recalibration/`
 
 Related to `inundation_metrics/`, but optional: an upstream precursor
-intended to fine-tune each logger's assumed elevation, not a required
-step in the inundation-metrics pipeline itself.
-It does this by finding common high tides across a site's loggers and
-assuming a uniform water surface across them at those moments, rather
-than relying solely on each logger's as-surveyed elevation.
+that checks each logger's assumed elevation against its neighbors
+before the inundation-metrics pipeline uses it.
 
-Separate exploratory scripts by another collaborator.
-Uses the same `R/` helpers (`find_high_tides`, `find_common_high_tides`,
-`assess_water_logger_errors`, `spatial_plotting`).
-`recalibration_report.Rmd` (per-site/deployment, parameterized via
-`pathtools`) is the canonical per-deployment report;
-`01_quantify_recalibration.R` batch-runs the same quantification
-across every site/deployment, writing each deployment's summary to
-the NAS.
-Earlier drafts (`readme.Rmd`, `recalibrate_sites.R`, the previous
-`recalibate_sites.R`) live under `logger_recalibration/old/`.
+**Method.**
+Each logger's depth record is converted to a water-surface elevation
+(WSE) using its surveyed elevation.
+High tides common to all loggers at a site are identified from the
+tide predictions, and at each one the water surface is assumed to be
+level across the site, so the across-logger mean WSE at that instant
+is taken as a consensus "true" high-tide elevation.
+Lower high tides (e.g. neaps) are noisier and more prone to a logger
+sitting above water, so only high tides reaching at least
+`min_tide_fraction` (default `0.9`) of the deployment's peak
+consensus elevation are kept for comparison.
+For each logger, the mean and SD of its difference from the
+consensus are then computed across its retained high tides.
+A logger is flagged as a candidate for an elevation correction (the
+`candidate_adjustment` column) only if both: it has at least
+`min_n_for_adjustment` (default `10`) retained high tides, so the
+estimate isn't based on too few observations; and the ratio of its
+absolute mean difference to its SD is at least
+`min_ratio_for_adjustment` (default `1.5`), so the bias is large and
+consistent relative to the logger's own noise, not just scatter. A
+third criterion isn't encoded: a clear geographic pattern in the bias
+across the site would point to a sloping or non-uniform water
+surface rather than a true per-logger offset, so flagged loggers are
+still checked by eye on the map (`map_logger_error()`) before any
+correction is applied.
+
+* `01_quantify_recalibration.R` — batch-quantifies every site/
+  deployment, writing `recalibration_summary.csv`/
+  `recalibration_consensus.csv` to each deployment's `analysis/`
+  folder on the NAS.
+* `02_render_recalibration_reports.R` — batch-renders
+  `recalibration_report.Rmd` (the canonical per-deployment report,
+  parameterized by `site`/`date_deployed`) for every deployment.
+* `rerun_recalibration()` (in `R/`) — reruns both steps above for one
+  site/deployment, e.g. after hand-editing a deployment file's
+  `Exclude` column; `add_exclude_column()` adds a blank `Exclude`
+  column to a deployment file.
+* `logger_detail_report.Rmd`/`render_logger_detail.R` — per-logger
+  drill-down report (zoomable full time series, difference from
+  consensus over time) for investigating a specific logger flagged
+  by `recalibration_report.Rmd`.
+* Earlier drafts (`readme.Rmd`, `recalibrate_sites.R`, the previous
+  `recalibate_sites.R`) live under `logger_recalibration/old/`.
 
 ### `lidar/`
 

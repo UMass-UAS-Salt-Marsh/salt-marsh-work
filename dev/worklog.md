@@ -18,6 +18,40 @@ reading it in full.
 
 ## 2026-12-17 — branch five-site-hydrology
 
+### Rewrote README.md's Structure section, removed logger_recalibration/README.md
+
+Audited `README.md` against the actual code and found it stale: the
+`inundation_metrics/` subsection claimed `ess` was "pending
+migration" (it's fully migrated — `selected_sites` in
+`01_calculate_metrics_and_combine.R` includes it), claimed required
+data "is included in the git repository" (both `01` driver scripts
+now resolve everything via `pathtools`/`paths.yml` against the NAS;
+the committed `inundation_metrics/Data/<SITE>/` folders are unused
+legacy remnants, noted as a deferred cleanup), and named the wrong
+output filename (`four_sites.Rds` instead of the actual
+`sites_combined.Rds`). The `logger_recalibration/` subsection
+predated this session's work entirely — it didn't mention
+`02_render_recalibration_reports.R`, `rerun_recalibration()`,
+`add_exclude_column()`, `logger_detail_report.Rmd`/
+`render_logger_detail.R`, or the `min_tide_fraction`/
+`candidate_adjustment` logic, and still called the scripts "separate
+exploratory scripts by another collaborator."
+
+Rewrote both subsections to be terse and accurate:
+`inundation_metrics/` now describes the NAS/`pathtools`-based layout
+and lists the correct output filename and site list;
+`logger_recalibration/` now folds in the uniform-high-tide-
+water-surface rationale (previously only in
+`logger_recalibration/README.md`) plus the `candidate_adjustment`
+concept, and lists all the current scripts/functions.
+
+Removed `logger_recalibration/README.md` (`git rm`) per explicit
+instruction not to duplicate the same material across two README
+files — its rationale content was merged into the top-level README
+instead. Confirmed via `grep` that nothing else in the repo links to
+it (only a plain-text mention in a past `dev/worklog.md` entry, not a
+real link).
+
 ### Made min_tide_fraction = 0.9 the default, added candidate_adjustment flag, sorted the report table by SD
 
 Follow-up to the 0.7/0.8/0.9 comparison sweep below: the user picked
