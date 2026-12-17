@@ -1,0 +1,126 @@
+#' Rerun recalibration data processing and report for one deployment
+#'
+#' Single-call convenience wrapper around the per-deployment logic
+#' duplicated across `logger_recalibration/01_quantify_recalibration.R`
+#' and `02_render_recalibration_reports.R`, for rerunning just one
+#' site/deployment -- e.g. after hand-editing a deployment file's
+#' `Exclude` column to drop an outlier logger.
+#'
+#' @param site Lidar-style lowercase site code (e.g. `"peg"`).
+#' @param date_deployed Deployment date string (e.g. `"2023_08_03"`),
+#'    matching a subdirectory under the site's `water_logger_root`.
+#' @param min_depth Minimum logger depth (meters) passed through to
+#'    [find_common_high_tides()] and [assess_water_logger_errors()].
+#' @param render_report If `TRUE` (the default), also renders
+#'    `logger_recalibration/recalibration_report.Rmd` to
+#'    `analysis_dir`. The report re-derives its own
+#'    `calibrated_dir`/`analysis_dir`/`deployment_file` from `site`
+#'    and `date_deployed` rather than using this function's
+#'    arguments, so it only works for a real, on-disk deployment; set
+#'    `FALSE` to regenerate just the summary/consensus CSVs (e.g. for
+#'    testing with overridden paths below).
+#' @param type_synonyms Canonical type lookup table, as read from
+#'    `inundation_metrics/Data/type_synonyms.txt` (see
+#'    [read_water_logger_deployments()]). Defaults to reading that
+#'    file; override for testing.
+#' @param calibrated_dir,analysis_dir,deployment_file Paths normally
+#'    resolved via [pathtools::get_path()]/[resolve_deployment_file()]
+#'    for `site`/`date_deployed`. Override any of them (e.g. to point
+#'    at a temporary directory) for testing; `NULL` (the default)
+#'    resolves them the normal way.
+#'
+#' @details
+#' Assumes `pathtools::set_path_scheme("inundation_metrics/paths.yml")`
+#' has already been called this session (same assumption
+#' [list_deployment_dates()] and [resolve_deployment_file()] make).
+#'
+#' Unlike the batch driver scripts, a failure here is not caught and
+#' skipped -- it's surfaced directly, since this function targets one
+#' deployment the caller already cares about.
+#'
+#' @return Invisibly, a list with `spatial` (the per-logger summary,
+#'    also written to `recalibration_summary.csv`), `consensus` (the
+#'    per-common-high-tide consensus, also written to
+#'    `recalibration_consensus.csv`), and `report_path` (the rendered
+#'    report's path, or `NULL` if `render_report = FALSE`).
+#' @export
+#'
+#' @examples
+#' \dontrun{
+#' pathtools::set_path_scheme("inundation_metrics/paths.yml")
+#' rerun_recalibration("peg", "2023_08_03")
+#' }
+rerun_recalibration <- function(site, date_deployed, min_depth = 0.1,
+                                render_report = TRUE, type_synonyms = NULL,
+                                calibrated_dir = NULL, analysis_dir = NULL,
+                                deployment_file = NULL) {
+
+   if (is.null(type_synonyms)) {
+      type_synonyms <- readr::read_tsv(
+         "inundation_metrics/Data/type_synonyms.txt",
+         show_col_types = FALSE
+      )
+   }
+   if (is.null(calibrated_dir)) {
+      calibrated_dir <- pathtools::get_path(
+         "calibrated_dir", site = site, date_deployed = date_deployed
+      )
+   }
+   if (is.null(deployment_file)) {
+      deployment_file <- resolve_deployment_file(site, date_deployed)
+   }
+   if (is.null(analysis_dir)) {
+      analysis_dir <- pathtools::get_path(
+         "analysis_dir", site = site, date_deployed = date_deployed
+      )
+   }
+
+   message("Processing ", site, " deployment ", date_deployed)
+
+   deployments <- read_water_logger_deployments(deployment_file,
+                                                type_synonyms)
+
+   tides <- find_common_high_tides(calibrated_dir, deployments,
+                                   min_depth = min_depth)
+   results <- assess_water_logger_errors(calibrated_dir, deployments,
+                                         tides$common_high_tides,
+                                         min_depth = min_depth)
+
+   consensus <- results$consensus
+   # Marks official high tides, as opposed to the +/-2 10-minute
+   # padding points find_common_high_tides() adds around each -- lets
+   # a per-logger drill-down report overlay only the official tide
+   # instants without re-deriving them.
+   consensus$is_official <- consensus$date_time %in%
+      tides$official_common_high_tides_clean
+
+   spatial <- prep_spatial_data(results$summary, deployments)
+   spatial$site <- site
+   spatial$deployment_date <- date_deployed
+   consensus$site <- site
+   consensus$deployment_date <- date_deployed
+
+   dir.create(analysis_dir, recursive = TRUE, showWarnings = FALSE)
+   summary_file <- file.path(analysis_dir, "recalibration_summary.csv")
+   consensus_file <- file.path(analysis_dir, "recalibration_consensus.csv")
+   readr::write_csv(spatial, summary_file)
+   readr::write_csv(consensus, consensus_file)
+   message("Wrote: ", summary_file)
+   message("Wrote: ", consensus_file)
+
+   report_path <- NULL
+   if (render_report) {
+      report_path <- rmarkdown::render(
+         input       = "logger_recalibration/recalibration_report.Rmd",
+         params      = list(site = site, date_deployed = date_deployed),
+         output_file = "recalibration_report.html",
+         output_dir  = analysis_dir,
+         envir       = new.env(parent = globalenv()),
+         quiet       = TRUE
+      )
+      message("Rendered report: ", report_path)
+   }
+
+   invisible(list(spatial = spatial, consensus = consensus,
+                  report_path = report_path))
+}

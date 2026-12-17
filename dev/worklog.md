@@ -18,6 +18,58 @@ reading it in full.
 
 ## 2026-12-17 — branch five-site-hydrology
 
+### Added rerun_recalibration() as a reusable single-deployment rerun
+
+Turned the throwaway script used to rerun PEG 2023_08_03 (below) into
+a proper `R/` function, `rerun_recalibration(site, date_deployed,
+...)`, since a single-deployment rerun (e.g. after excluding an
+outlier logger) is expected to come up again.
+
+- **`R/rerun_recalibration.R`** (new): runs the same per-deployment
+  steps as `01_quantify_recalibration.R` (read deployments, find
+  common high tides, assess errors/consensus, write
+  `recalibration_summary.csv`/`recalibration_consensus.csv`) and, by
+  default, `02_render_recalibration_reports.R` (render
+  `recalibration_report.Rmd`) for one `site`/`date_deployed`. Unlike
+  the batch drivers, errors are not caught/skipped -- they propagate,
+  since the caller already cares about this one deployment. Takes
+  optional overrides for `type_synonyms`/`calibrated_dir`/
+  `analysis_dir`/`deployment_file` (normally resolved via
+  `pathtools`/`resolve_deployment_file()`) so the data-processing half
+  can be tested without a real NAS path or `pathtools` scheme; note
+  that `recalibration_report.Rmd` itself re-resolves those paths from
+  `site`/`date_deployed`, so the overrides don't reach it -- rendering
+  only works for a real, on-disk deployment (`render_report = FALSE`
+  skips it).
+- **`tests/testthat/test-rerun_recalibration.R`** (new): builds a
+  3-logger fixture with a real, detectable synthetic semidiurnal tide
+  signal (period chosen as a multiple of the 10-minute sample grid so
+  both peaks land on-grid rather than between two equal samples,
+  which `pracma::findpeaks()` won't treat as a peak) -- needed because
+  `find_common_high_tides()` requires a tide to be detected by >= 3
+  loggers, unlike `test-assess_water_logger_errors.R`'s 2-logger
+  fixture, which feeds `common_high_tides` in directly and bypasses
+  that. Checks the wrapper ran the real pipeline end to end: one
+  summary row per logger, 10 consensus rows (2 official tides x 5
+  padding points each) with 2 flagged `is_official`, correct
+  `site`/`deployment_date` tags, and that the written CSVs match the
+  returned data. Exact per-logger statistics aren't re-verified here
+  (already covered by `test-assess_water_logger_errors.R`).
+- Note: this is the first test to exercise `find_common_high_tides()`
+  (via its call to `find_high_tides()`'s bare `findpeaks()`), so
+  running the suite now also requires `library(pracma)` attached
+  beforehand -- same pre-existing quirk as the `library(tidyverse)`
+  requirement (helper-source.R only sources `R/`, it doesn't attach
+  packages; this matches how every driver script already works, just
+  not previously hit by a test).
+- Verified: full suite passes with `library(tidyverse)`,
+  `library(pracma)`, `library(VulnToolkit)`, and `library(sf)`
+  attached; `lintr::lint()` clean on both new files; re-ran
+  `rerun_recalibration("peg", "2023_08_03")` for real (against the
+  live NAS data) and got identical output to the throwaway script's
+  earlier run (39 of 40 loggers processed, same single expected error
+  for the excluded serial, report rendered).
+
 ### Documented and tested add_exclude_column()
 
 Added roxygen documentation and a test file for
