@@ -18,6 +18,131 @@ reading it in full.
 
 ## 2026-12-18 — branch five-site-hydrology
 
+### Revise and implement Phase 3 — sink-fill ground-source selection
+
+Revised Phase 3 of `dev/workplan.md` (fill-height predictor plumbing)
+away from its original RED-only/`build_ground_raster()`-only design,
+prompted by two findings:
+
+- `build_ground_raster()` dispatches on whichever `ground_reference.
+  method` is already recorded in `lidar/runs.yml` for a site --
+  there's no way for a caller to pick a different method per call, so
+  it can't serve a "choose the ground source for sink-fill
+  independently of the veg-height decision" requirement.
+- The lidar scratch drive (`E:`) is unmounted this session (confirmed
+  via `Get-PSDrive` -- only `C:`, `D:`, `U:` present), but that only
+  blocks the lidar-*derived* ground rasters (CSF / `usgs_plus_floor`,
+  materialized under `E:/uas_scratch/lidar/...`). The USGS mosaic
+  (`usgs_root`) and the orthophoto DEMs (`photo_dem`, under
+  `legacy_data_root`) both live on `U:`, which is mounted -- confirmed
+  by listing an actual `rr` photo-DEM file on disk. So those two
+  sources are usable and testable right now, contrary to the initial
+  assumption that "scratch unavailable" blocked all non-USGS options.
+
+Full revised plan (with user sign-off on the two open decisions --
+NAS-based output location, and running USGS across all six sites
+rather than RED only) is in `dev/workplan.md`'s Phase 3.
+
+**Added `R/resolve_ground_source.R`**: `resolve_ground_source(site,
+method, date = NULL, photo_dem_source = NULL, target_epsg = 6491L)`,
+a read-only lookup returning a single-band `terra::SpatRaster`
+reprojected to `target_epsg`, dispatching on `method`:
+`"usgs"` (`merge_usgs_tiles()`), `"photo_dem"` (`lidar/paths.yml`'s
+`photo_dem` overrides, via a new `photo_dem_source` argument),
+`"csf"` (reads -- doesn't build -- the flight's already-built CSF
+raster via `get_run_config()`), `"usgs_plus_floor"` (reads the
+already-built `corrected_ground_raster`). The latter two error with a
+message pointing at the tuning driver to run first, rather than
+attempting to build anything.
+
+All four methods resolve against `lidar/paths.yml`, while the
+intended caller (the new driver below) has `inundation_metrics/
+paths.yml` active -- discovered that naively combining both scheme
+files via `path_scheme(c(...))` hard-errors, because the two files
+declare conflicting enumerated `site` values (`lidar/paths.yml` has
+`nor`/`bar`/`esx` but not `ess`; `inundation_metrics/paths.yml` has
+`ess` but not `nor`/`bar`/`esx`) and pathtools doesn't union
+same-named parameter declarations across files. Solved by having
+`resolve_ground_source()` wrap its whole body in
+`pathtools::with_path_scheme("lidar/paths.yml", {...})`, which
+temporarily activates that scheme and restores whatever was active
+before on exit (confirmed with a manual before/inner/after probe) --
+no shared-config edits needed, and the function works regardless of
+which scheme its caller has active.
+
+**Added path templates to `inundation_metrics/paths.yml`** (not
+`lidar/paths.yml` -- hydrology output, per that file's existing
+organizational split): `sink_fill_dir` (`{sites_data_root}/{site}/
+hydrology/sink_fill`, on `U:`, independent of the scratch drive),
+`filled_ground_raster`, `fill_height_raster` -- both keyed by a new
+free-form `ground_source` parameter (e.g. `"usgs"`,
+`"photo_dem_spring_hesai"`) so different methods/variants for the
+same site don't collide.
+
+**Added `inundation_metrics/03_sink_fill.R`**: loops the six
+hydrology sites for one hardcoded `ground_source_method` (`"usgs"`
+for now), calling `resolve_ground_source()` then `fill_sinks()`,
+`tryCatch`-skipping any site whose footprint/tile lookup fails
+(matching `01_calculate_metrics_and_combine.R`'s skip-not-fail
+pattern) -- `oth`/`ess` are expected to skip (no `site_footprint` on
+disk).
+
+**Verification**: `lintr::lint()` clean on both new `.R` files.
+Smoke-tested `resolve_ground_source("rr", method = "usgs")` directly
+(resolves, reprojects to EPSG:6491, correct extent/resolution) and
+the full pipeline through `fill_sinks()`, which wrote
+`U:/projects/uas_veg/sites/rr/hydrology/sink_fill/filled_usgs.tif`
+and `.../fill_height_usgs.tif`. No automated test added for
+`resolve_ground_source()`, matching the existing precedent for its
+sibling functions (`merge_usgs_tiles()`, `build_ground_raster()`,
+`fill_sinks()`, none of which have a `tests/testthat/` entry) -- all
+depend on external NAS data or GDAL. Full suite still passes once
+`tidyverse` and `pracma` are attached (`library(tidyverse);
+library(pracma); testthat::test_dir("tests/testthat")` --
+139 passing, 0 failing); without those two attached, pre-existing
+unrelated failures surface (`bind_rows`/`read_csv`/`rename`/
+`findpeaks` not found) -- not something this session's changes caused
+or fixed.
+
+Also smoke-tested the `"photo_dem"` branch
+(`resolve_ground_source("rr", method = "photo_dem", photo_dem_source
+= "spring_hesai")`): resolves and returns a raster already in
+EPSG:6491 (no reprojection triggered), confirming that source is
+reachable without the scratch drive too, as expected. Noted but not
+addressed: the raw DEM is very high-resolution (~2.3 cm, 50803 x
+54949 px) and its value range (-48.7 m to 63.5 m) is well outside any
+plausible marsh elevation, i.e. it carries the usual
+photogrammetry-DEM no-data/outlier spikes uncorrected -- fine for
+confirming `resolve_ground_source()` resolves the right file, but
+`fill_sinks()` on this source as-is would need those outliers masked
+first; not attempted this session.
+
+Flagged (parked in `dev/backlog.md`, not implemented): before running
+`"csf"`/`"photo_dem"` through sink-fill for real, both should be
+resampled to a coarser resolution first -- the USGS source in actual
+use is already coarse (~0.5 m/px) so this doesn't block current work.
+
+Also discovered and parked in `dev/backlog.md`: `lidar/paths.yml`'s
+enumerated `site` parameter doesn't include `"ess"` at all (it has
+`rr, oth, wel, nor, peg, bar, esx, wes`), so any `resolve_ground_source()`
+call for `site = "ess"` fails pathtools' enum validation before ever
+reaching a file-existence check. Not a regression from this session's
+work -- `ess` has no `site_footprint` on disk either, so the net
+effect (skip) is the same either way -- but worth fixing in
+`lidar/paths.yml` directly if/when `ess` gets lidar data, since right
+now the error message is misleadingly about an invalid parameter value
+rather than missing data.
+
+**Ran `inundation_metrics/03_sink_fill.R`** (method `"usgs"`) across
+all six hydrology sites: `rr` skipped (outputs already existed from
+the earlier smoke test), `oth` and `ess` skipped as expected (no
+`site_footprint` on disk -- `ess` additionally hits the enum issue
+above), `wes`/`wel`/`peg` all succeeded, writing
+`U:/projects/uas_veg/sites/<site>/hydrology/sink_fill/filled_usgs.tif`
+and `.../fill_height_usgs.tif`. Confirmed on disk (file sizes: `wes`
+~93 MB/58 MB, `wel` ~59 MB/18 MB, `peg` ~57 MB/21 MB for
+filled/fill-height respectively). Nothing committed yet.
+
 ### Run PEG 2023_08_03's recalibration and inundation metrics; implement Phase 8
 
 Ran the actual end-to-end verification that Phase 7's wiring works

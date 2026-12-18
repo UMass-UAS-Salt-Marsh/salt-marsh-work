@@ -83,6 +83,25 @@ paths:
     template: "{@deployment_dir}/recalibration_parameters.yml"
     type: file
 
+  # ---------------------------------------------------------------------
+  # Sink-fill outputs -- see resolve_ground_source() / fill_sinks() and
+  # dev/workplan.md's Phase 3. Filed under sites_data_root rather than
+  # the lidar scratch drive (which the usgs/photo_dem ground sources
+  # don't depend on, and which isn't always mounted), keyed by
+  # `ground_source` so different methods/variants for the same site
+  # don't collide (e.g. "usgs", "photo_dem_spring_hesai",
+  # "csf_2022_05_14").
+  # ---------------------------------------------------------------------
+  sink_fill_dir:
+    template: "{@sites_data_root}/{site}/hydrology/sink_fill"
+    type: dir
+  filled_ground_raster:
+    template: "{@sink_fill_dir}/filled_{ground_source}.tif"
+    type: file
+  fill_height_raster:
+    template: "{@sink_fill_dir}/fill_height_{ground_source}.tif"
+    type: file
+
 # ---------------------------------------------------------------------
 # Parameter declarations
 # ---------------------------------------------------------------------
@@ -95,3 +114,8 @@ paths:
 parameters:
   site: [rr, oth, wel, peg, wes, ess]
   date_deployed:
+  # Free-form label identifying a sink-fill ground-raster variant --
+  # not enumerated, since it combines a resolve_ground_source()
+  # `method` with an optional disambiguator (flight date or
+  # photo_dem_source). See resolve_ground_source() in R/.
+  ground_source:

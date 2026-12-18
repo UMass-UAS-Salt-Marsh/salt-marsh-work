@@ -136,23 +136,85 @@ file-by-file changes, test/lint/render verification) lives in
   unconditionally, independent of recalibration sign-off. See
   `dev/worklog.md`, 2026-12-18.
 
-## Phase 3 — Fill-height predictor plumbing (RED only, this round)
+## Phase 3 — Fill-height predictor plumbing (revised 2026-12-18)
 
-- [ ] Add `filled_ground_raster` / `fill_height_raster` path
-  templates to `lidar/paths.yml` (siblings of the existing
-  `ground_raster` template) instead of the ad hoc
-  `E:/uas_scratch/hydro/rr/...` path shown in `fill_sinks()`'s
-  example — formalize it as a real template.
-- [ ] Run `fill_sinks()` (`R/fill_sinks.R`) on RED's production
-  ground raster (resolved via `build_ground_raster()`) to produce the
-  filled DTM and fill-height raster.
-- [ ] Sample the fill-height raster at each RED logger's
+Supersedes the original RED-only/`build_ground_raster()`-only plan
+below. Two things prompted the revision: `build_ground_raster()`
+dispatches on whatever `ground_reference.method` is already recorded
+in `lidar/runs.yml` for a site, which doesn't let sink-fill pick a
+method independently of each site's committed veg-height
+ground-truth decision; and the lidar scratch drive (`E:`) is
+currently unmounted, which blocks only the lidar-derived ground
+rasters (CSF / `usgs_plus_floor`, materialized under
+`E:/uas_scratch/lidar/...`) — the USGS mosaic (`usgs_root`) and the
+orthophoto DEMs (`photo_dem`, under `legacy_data_root`) both live on
+`U:`, which is mounted, so those two sources are usable/testable
+right now.
+
+- [ ] New function `resolve_ground_source(site, method, date = NULL,
+  photo_dem_source = NULL, target_epsg = 6491L)` in
+  `R/resolve_ground_source.R` — read-only, returns an in-memory,
+  reprojected `terra::SpatRaster` (no on-disk reprojected
+  intermediate; `fill_sinks()` already accepts a `SpatRaster`
+  directly). Dispatches on `method`:
+  - `"usgs"` — `merge_usgs_tiles(site)` + `terra::project()`. No
+    scratch dependency.
+  - `"photo_dem"` — `pathtools::get_path("photo_dem", site = ,
+    source = photo_dem_source)` + `terra::project()`. No scratch
+    dependency.
+  - `"csf"` — reads the already-built flight DTM via
+    `get_run_config(site, date)$flight$best_csf` +
+    `pathtools::get_path("ground_raster", ...)`. Requires `E:` and a
+    prior `lidar/tuning/01_csf_tuning.R` run; errors with a clear
+    message (pointing at that driver) if missing.
+  - `"usgs_plus_floor"` — reads
+    `pathtools::get_path("corrected_ground_raster", ...)`. Same
+    scratch dependency as `"csf"`.
+- [ ] New path templates in `inundation_metrics/paths.yml` (not
+  `lidar/paths.yml` — hydrology output, per the existing
+  organizational split), rooted under `sites_data_root` (on `U:`,
+  independent of the scratch drive):
+  `{sites_data_root}/{site}/hydrology/sink_fill/filled_<label>.tif` /
+  `fill_height_<label>.tif`, where `<label>` disambiguates variants
+  (e.g. `usgs`, `photo_dem_spring_hesai`, `csf_2022_05_14`).
+- [ ] New driver `inundation_metrics/03_sink_fill.R`: loops over the
+  six hydrology sites (rr, oth, wes, wel, peg, ess), calling
+  `resolve_ground_source(site, method = "usgs")` then `fill_sinks()`
+  for each, `tryCatch`-skipping (with a message) any site whose
+  footprint/USGS-tile lookup fails — same failure-tolerant pattern
+  `lidar/tuning/02_ground_reference_selection.R` already uses for its
+  `usgs_source`. `oth` and `ess` are expected to skip (no
+  `site_footprint` on disk yet).
+- [ ] Run it for `method = "usgs"` across all six sites (the testable
+  path right now); exercise `"photo_dem"` too for whichever sites
+  have `photo_dem` overrides recorded in `lidar/paths.yml` (currently
+  rr, oth, wel), since that source is also reachable without `E:`.
+  `"csf"`/`"usgs_plus_floor"` are implemented but deferred until the
+  scratch drive is back — see "Deferred" below.
+- [ ] Sample the fill-height raster at each site's logger
   easting/northing. `sample_dtm()` (`R/sample_dtm.R`) already does
   exactly this shape of work (bilinear sample + cache to CSV) for ECP
   points; reuse it directly since logger deployments already carry
   `easting`/`northing` columns — no new function needed.
-- [ ] Join the resulting `fill_height` column onto RED's rows in the
-  Phase 2 combined table.
+- [ ] Join the resulting `fill_height` column onto each site's rows
+  in the Phase 2 combined table.
+
+No automated test for `resolve_ground_source()` is planned, matching
+the existing precedent for its sibling functions
+(`merge_usgs_tiles()`, `build_ground_raster()`, `fill_sinks()`, none
+of which have a `tests/testthat/` entry) — all depend on external
+NAS data, GDAL, or the WhiteboxTools binary. Verify by manual smoke
+test instead (as `fill_sinks()` itself was — see `dev/worklog.md`,
+2026-09-16), logged in the worklog.
+
+### Original plan (superseded, kept for reference)
+
+- Add `filled_ground_raster` / `fill_height_raster` path templates to
+  `lidar/paths.yml` (siblings of the existing `ground_raster`
+  template).
+- Run `fill_sinks()` on RED's production ground raster (resolved via
+  `build_ground_raster()`).
+- Sample + join, RED only.
 
 ## Phase 4 — Extend the regression with fill height
 
