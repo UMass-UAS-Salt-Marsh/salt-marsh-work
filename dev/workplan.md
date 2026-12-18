@@ -580,11 +580,13 @@ rather than writing unconditionally):
   `recalibrate()`: if `recalibration_parameters.yml` says
   `recalibration_complete: true` but `do_not_recalibrate.csv` is
   missing *and* `no_manual_exclusion` isn't `true`, `recalibrate()`
-  issues a `warning()` (not a hard stop -- it's flagging a prior
-  human decision that looks inconsistent, not blocking the current
-  run) along the lines of "recalibration_complete is TRUE but no
-  do_not_recalibrate.csv was found and no_manual_exclusion is not
-  TRUE -- was the manual geographic-pattern review actually done?".
+  throws an **error** (not a warning -- this combination claims
+  review is done while also showing no sign the manual
+  geographic-pattern check happened, so it shouldn't be allowed to
+  proceed/write silently) along the lines of "recalibration_complete
+  is TRUE but no do_not_recalibrate.csv was found and
+  no_manual_exclusion is not TRUE -- was the manual
+  geographic-pattern review actually done?".
 - `no_recalibration` is the explicit opt-out: "this deployment has no
   recalibration at all, don't look for one." Distinct from
   `recalibration_complete: false`, which means recalibration exists
@@ -621,8 +623,8 @@ user, rather than a silent fallback.
 3. Test coverage shape: likely covers `recalibrate()`'s gated write
    (both the write and skip-write branches), all three
    `recalibration_parameters.yml` handling cases (missing entirely,
-   present-but-partial, fully present), the `warning()` consistency
-   check, and the new resolution function's three-way branch
+   present-but-partial, fully present), the consistency-check error,
+   and the new resolution function's three-way branch
    (`recalibration_complete` / `no_recalibration` / neither -> error).
 
 **Status**: not started -- design decided, implementation plan above

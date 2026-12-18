@@ -18,6 +18,18 @@ reading it in full.
 
 ## 2026-12-18 — branch five-site-hydrology
 
+### Make the manual-exclusion consistency check an error, not a warning
+
+Changed Phase 7's consistency check inside `recalibrate()`: the
+inconsistent state of `recalibration_complete: true`,
+`no_manual_exclusion: false`, and a missing `do_not_recalibrate.csv`
+now throws a hard error instead of issuing a `warning()`. Claiming
+review is complete while showing no sign the manual
+geographic-pattern check happened shouldn't be allowed to pass
+silently. Updated `dev/workplan.md`'s flag-usage description and the
+test-coverage bullet to match. Still not implemented -- planning
+only.
+
 ### Make recalibration_parameters.yml handling forward-compatible with new flags
 
 Expanded Phase 7's handling of a preexisting `recalibration_parameters.yml`
