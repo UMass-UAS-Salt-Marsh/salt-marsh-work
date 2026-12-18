@@ -16,6 +16,24 @@ reading it in full.
 
 ---
 
+## 2026-12-18 — branch five-site-hydrology
+
+### Gate Phase 7's recalibrated-file write by flag instead of writing unconditionally
+
+Revised the previous day's decision ("recalibrate() writes
+`<site>_<date_deployed>_recalibrated.csv` unconditionally on every
+call") after the user thought about it overnight. `recalibrate()` now
+only writes the recalibrated file when `recalibration_complete: true`
+*and* `no_recalibration: false` -- otherwise it skips the write
+entirely, so the file is never present in a not-yet-trustworthy
+state. The three flags (`no_manual_exclusion`, `no_recalibration`,
+`recalibration_complete`) and the auto-create-`recalibration_parameters.yml`
+-if-missing behavior are unchanged; only the write condition moved
+from "always" to "only when signed off and not waived." Updated
+`dev/workplan.md`'s "Who writes the recalibrated file" section and
+the related test-coverage bullet to match. Still not implemented --
+planning only.
+
 ## 2026-12-17 — branch five-site-hydrology
 
 ### Finalize Phase 7's design: calibrated_elevations.csv and parameters.par

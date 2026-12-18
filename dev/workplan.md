@@ -528,29 +528,31 @@ they're peer data artifacts, not analysis output):
    ```
 
 **Who writes `<site>_<date_deployed>_recalibrated.csv`, and when**
-(this replaced the earlier "separate finalize step" idea -- option 1
-below, writing inside `recalibrate()` itself, was chosen over a
-standalone finalize function):
+(this replaced the earlier "separate finalize step" idea -- writing
+inside `recalibrate()` itself was chosen over a standalone finalize
+function; revised once more on 2026-12-18 to gate the write by flag
+rather than writing unconditionally):
 
 - `recalibrate()` writes `<site>_<date_deployed>_recalibrated.csv`
-  **unconditionally, on every call** -- the same way it already
-  writes `recalibration_summary.csv`/`recalibration_consensus.csv`.
-  This keeps the recalibrated file and the report it's derived from
-  always in sync, and means `01_quantify_recalibration.R`'s batch
-  runs keep it current for every deployment, not just ones someone
-  remembers to "finalize." It copies `deployments.csv` verbatim into
-  the new file, adds `Original Elevation` (a copy of `Elevation`),
-  then overwrites `Elevation` with `original_elevation -
-  mean_wse_diff` for `use == TRUE` serials.
+  on a call **only if `recalibration_complete: true` and
+  `no_recalibration: false`** -- i.e. only once a human has reviewed
+  and signed off, and recalibration wasn't explicitly waived for this
+  deployment. Every other call (the common case today, since only
+  PEG has finished manual review) skips the write entirely -- no
+  stale or premature file is produced. When it does write, it copies
+  `deployments.csv` verbatim into the new file, adds `Original
+  Elevation` (a copy of `Elevation`), then overwrites `Elevation`
+  with `original_elevation - mean_wse_diff` for `use == TRUE`
+  serials.
 - `recalibrate()` also **auto-creates `recalibration_parameters.yml`
   with all three flags `false`, but only if the file doesn't already
   exist** -- it never overwrites an existing one, so a human's
   `recalibration_complete: true` (or either other flag) is never
   clobbered by a later rerun.
-- Writing the recalibrated file unconditionally means it can exist
-  well before manual review is finished. That's fine -- it's
-  `recalibration_complete` (not file existence) that gates whether
-  `inundation_metrics/` trusts it.
+- Because the write is now gated the same way `inundation_metrics/`'s
+  trust check is gated, the recalibrated file's mere existence is
+  itself a reliable signal that it was reviewed and approved -- there
+  is no window where the file exists but shouldn't yet be trusted.
 
 **How the three flags are used**:
 
@@ -566,8 +568,9 @@ standalone finalize function):
   `recalibration_complete: true` in `recalibration_parameters.yml`
   once reviewed, or `no_recalibration: true` to use raw surveyed
   elevations").
-- `no_manual_exclusion` no longer gates a write (writing is now
-  unconditional) -- instead it feeds a **consistency check** inside
+- `no_manual_exclusion` doesn't gate the recalibrated-file write
+  itself (that's `recalibration_complete` and `no_recalibration`'s
+  job) -- instead it feeds a **consistency check** inside
   `recalibrate()`: if `recalibration_parameters.yml` says
   `recalibration_complete: true` but `do_not_recalibrate.csv` is
   missing *and* `no_manual_exclusion` isn't `true`, `recalibrate()`
@@ -609,8 +612,9 @@ user, rather than a silent fallback.
    to tolerate the extra `Original Elevation` column, or already
    ignores unrecognized columns -- check before assuming it's a
    drop-in read.
-3. Test coverage shape: likely covers `recalibrate()`'s new
-   unconditional write, the auto-create-only-if-missing behavior for
+3. Test coverage shape: likely covers `recalibrate()`'s gated write
+   (both the write and skip-write branches), the
+   auto-create-only-if-missing behavior for
    `recalibration_parameters.yml`, the `warning()` consistency check,
    and the new resolution function's three-way branch
    (`recalibration_complete` / `no_recalibration` / neither -> error).
