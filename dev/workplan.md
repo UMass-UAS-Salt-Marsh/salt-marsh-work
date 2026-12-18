@@ -490,14 +490,15 @@ corrected_elevation <- elevation - mean_wse_diff
 ```
 
 **Decided with the user (2026-12-17, corrected after an initial
-mix-up on file naming/shape)**: rather than `inundation_metrics/`
-reading `recalibration_summary.csv` directly, recalibration resolves
-to its own deployment-level data file -- same idea as
-`do_not_recalibrate.csv`, not a column bolted onto the field-data
-deployments file. Two new files per deployment, both living in the
-deployment folder (sibling of `<site>_<date_deployed>_deployments.csv`,
-*not* `analysis_dir` -- they're peer data artifacts, not analysis
-output):
+mix-up on file naming/shape, then finalized around who writes the
+recalibrated file and a third flag)**: rather than
+`inundation_metrics/` reading `recalibration_summary.csv` directly,
+recalibration resolves to its own deployment-level data file -- same
+idea as `do_not_recalibrate.csv`, not a column bolted onto the
+field-data deployments file. Two new files per deployment, both
+living in the deployment folder (sibling of
+`<site>_<date_deployed>_deployments.csv`, *not* `analysis_dir` --
+they're peer data artifacts, not analysis output):
 
 1. **`<site>_<date_deployed>_recalibrated.csv`** -- same prefix
    convention as `deployments.csv`. Has *every* column the real
@@ -514,67 +515,105 @@ output):
    replacement for `deployments.csv` -- `inundation_metrics/`'s
    resolution step picks between the two rather than reading
    elevation out of a separate narrow file and joining it on.
-2. **`parameters.yml`** -- no site/date prefix (the folder already
-   scopes that). Optional; two flags, both defaulting to `false` if
-   the file -- or either key -- is missing:
+2. **`recalibration_parameters.yml`** -- no site/date prefix (the
+   folder already scopes that; renamed from the working name
+   `parameters.yml` since `recalibrate()` itself generates this file,
+   so a more descriptive name earns its keep). Three flags, all
+   defaulting to `false`:
 
    ```yaml
    no_manual_exclusion: false
    no_recalibration: false
+   recalibration_complete: false
    ```
 
-**How the two flags gate each file** (this is the core of the
-design -- it keeps the existing review-enabling quantify/report step
-ungated, while gating the two *consumption* points that would
-otherwise let an unreviewed correction reach the regression):
+**Who writes `<site>_<date_deployed>_recalibrated.csv`, and when**
+(this replaced the earlier "separate finalize step" idea -- option 1
+below, writing inside `recalibrate()` itself, was chosen over a
+standalone finalize function):
 
-- `recalibrate()`'s existing quantify + report step is **unchanged**
-  -- it keeps treating a missing `do_not_recalibrate.csv` as "nothing
-  blocked yet" (today's behavior), so the report/map remain usable
-  for doing the manual review in the first place. It does not write
-  `<site>_<date_deployed>_recalibrated.csv`.
-- A new **finalize** step (function TBD, e.g.
-  `write_recalibrated_deployments(site, date_deployed)`) is what
-  actually writes `<site>_<date_deployed>_recalibrated.csv`. It
-  requires `do_not_recalibrate.csv` to exist *unless*
-  `no_manual_exclusion: true` -- errors clearly otherwise ("no manual
-  review recorded for this deployment; write `do_not_recalibrate.csv`
-  (even if empty of exclusions) or set `no_manual_exclusion: true` in
-  `parameters.yml`"). It copies `deployments.csv` verbatim into the
-  new file, adds `Original Elevation` (a copy of `Elevation`), then
-  overwrites `Elevation` with `original_elevation - mean_wse_diff` for
-  `use == TRUE` serials from `recalibration_summary.csv`.
-- `inundation_metrics/`'s deployment-file resolution (extending
-  `resolve_deployment_file()`, or a sibling function, for
-  `01_calculate_metrics_and_combine.R`'s use) requires
-  `<site>_<date_deployed>_recalibrated.csv` to exist *unless*
-  `no_recalibration: true` -- errors clearly otherwise ("no
-  recalibrated deployments file for this deployment; run the
-  finalize step or set `no_recalibration: true` in `parameters.yml`
-  to use raw surveyed elevations"). If present, that file is read
-  (via `read_water_logger_deployments()`, same as today) instead of
-  `deployments.csv`; if `no_recalibration: true`, resolution falls
-  back to `deployments.csv` as today.
+- `recalibrate()` writes `<site>_<date_deployed>_recalibrated.csv`
+  **unconditionally, on every call** -- the same way it already
+  writes `recalibration_summary.csv`/`recalibration_consensus.csv`.
+  This keeps the recalibrated file and the report it's derived from
+  always in sync, and means `01_quantify_recalibration.R`'s batch
+  runs keep it current for every deployment, not just ones someone
+  remembers to "finalize." It copies `deployments.csv` verbatim into
+  the new file, adds `Original Elevation` (a copy of `Elevation`),
+  then overwrites `Elevation` with `original_elevation -
+  mean_wse_diff` for `use == TRUE` serials.
+- `recalibrate()` also **auto-creates `recalibration_parameters.yml`
+  with all three flags `false`, but only if the file doesn't already
+  exist** -- it never overwrites an existing one, so a human's
+  `recalibration_complete: true` (or either other flag) is never
+  clobbered by a later rerun.
+- Writing the recalibrated file unconditionally means it can exist
+  well before manual review is finished. That's fine -- it's
+  `recalibration_complete` (not file existence) that gates whether
+  `inundation_metrics/` trusts it.
 
-This means `parameters.yml`'s absence (the common case right now,
-since manual review is only done for PEG) makes `inundation_metrics/`
+**How the three flags are used**:
+
+- `recalibration_complete` is the real gate: `inundation_metrics/`'s
+  deployment-file resolution (a *new, separate* function, not an
+  extension of `resolve_deployment_file()` -- see note below) reads
+  `recalibration_parameters.yml` and only reads
+  `<site>_<date_deployed>_recalibrated.csv` if
+  `recalibration_complete: true`. Otherwise it requires
+  `no_recalibration: true` to fall back to `deployments.csv` --
+  if neither is `true`, it errors clearly ("recalibration for this
+  deployment hasn't been marked complete; set
+  `recalibration_complete: true` in `recalibration_parameters.yml`
+  once reviewed, or `no_recalibration: true` to use raw surveyed
+  elevations").
+- `no_manual_exclusion` no longer gates a write (writing is now
+  unconditional) -- instead it feeds a **consistency check** inside
+  `recalibrate()`: if `recalibration_parameters.yml` says
+  `recalibration_complete: true` but `do_not_recalibrate.csv` is
+  missing *and* `no_manual_exclusion` isn't `true`, `recalibrate()`
+  issues a `warning()` (not a hard stop -- it's flagging a prior
+  human decision that looks inconsistent, not blocking the current
+  run) along the lines of "recalibration_complete is TRUE but no
+  do_not_recalibrate.csv was found and no_manual_exclusion is not
+  TRUE -- was the manual geographic-pattern review actually done?".
+- `no_recalibration` is the explicit opt-out: "this deployment has no
+  recalibration at all, don't look for one." Distinct from
+  `recalibration_complete: false`, which means recalibration exists
+  but isn't signed off yet (the common/default state for every site
+  but PEG).
+
+**Why `inundation_metrics/`'s resolution must be a separate
+function**: `recalibrate()` itself must always read the raw
+`deployments.csv`, never `<site>_<date_deployed>_recalibrated.csv`,
+as its own input -- otherwise each rerun would apply the correction
+on top of an already-corrected elevation, compounding it. So the two
+functions can't share one resolution path; `resolve_deployment_file()`
+(or whatever `recalibrate()` uses) stays untouched, and
+`inundation_metrics/` gets its own new function for the
+recalibrated-vs-raw choice.
+
+This means `recalibration_parameters.yml`'s absence or
+`recalibration_complete: false` (the common case right now, since
+manual review is only done for PEG) makes `inundation_metrics/`
 hard-error for every other site/deployment rather than silently using
 uncorrected elevations -- a deliberate defensive default, per the
 user, rather than a silent fallback.
 
 **Still open before implementing**:
 
-1. Exact names/locations for the two new functions
-   (`write_recalibrated_deployments()` and whatever resolves which
-   deployment file `01_calculate_metrics_and_combine.R` reads) and
-   which `R/`/driver files they go in.
+1. Exact name/location for the new `inundation_metrics/`-side
+   resolution function (working name
+   `resolve_recalibrated_deployment_file(site, date_deployed)`) and
+   which driver file calls it.
 2. Whether `read_water_logger_deployments()` needs any change at all
    to tolerate the extra `Original Elevation` column, or already
    ignores unrecognized columns -- check before assuming it's a
    drop-in read.
-3. Test coverage shape: likely mirrors `test-read_do_not_recalibrate.R`
-   (missing-file / present-file cases) for both new functions, plus
-   the error-vs-proceed branching for each flag.
+3. Test coverage shape: likely covers `recalibrate()`'s new
+   unconditional write, the auto-create-only-if-missing behavior for
+   `recalibration_parameters.yml`, the `warning()` consistency check,
+   and the new resolution function's three-way branch
+   (`recalibration_complete` / `no_recalibration` / neither -> error).
 
 **Status**: not started -- design decided, implementation plan above
 ready for a final look before writing code.

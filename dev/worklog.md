@@ -18,6 +18,39 @@ reading it in full.
 
 ## 2026-12-17 — branch five-site-hydrology
 
+### Finalize Phase 7's design: calibrated_elevations.csv and parameters.par
+
+Resolved the remaining open question in Phase 7's design (wiring
+logger recalibration into the `inundation_metrics` regression).
+Decided `recalibrate()` itself writes
+`<site>_<date_deployed>_recalibrated.csv` unconditionally on every
+call (rejecting the earlier separate "finalize step" idea), keeping
+the recalibrated file always in sync with the report.
+`recalibration_parameters.yml` (renamed from the working name
+`parameters.yml`, still unprefixed) is auto-created by
+`recalibrate()` with all three flags `false`, but only if it doesn't
+already exist, so a human's edits are never clobbered. Added a third
+flag, `recalibration_complete` (default `false`), which is the actual
+gate `inundation_metrics/` checks before trusting the recalibrated
+file -- not file existence, since the file now always exists once
+`recalibrate()` has run. `no_manual_exclusion`'s role shifted: it no
+longer gates a write, but instead feeds a new consistency check
+inside `recalibrate()` that issues a `warning()` if
+`recalibration_complete` is `TRUE` but `do_not_recalibrate.csv` is
+missing and `no_manual_exclusion` isn't `TRUE` -- flagging a
+seemingly-incomplete manual review rather than blocking the run.
+`no_recalibration` remains the explicit "skip recalibration entirely"
+opt-out, distinct from `recalibration_complete: false`
+("recalibration exists but isn't signed off"). Reaffirmed that
+`inundation_metrics/`'s resolution logic must be a new, separate
+function rather than extending `resolve_deployment_file()`, since
+`recalibrate()` must always read the raw `deployments.csv` as its own
+input to avoid compounding corrections across reruns. Rewrote
+`dev/workplan.md`'s Phase 7 "Decided with the user" section,
+flag-gating description, and open-questions list to match. Still not
+implemented -- planning only; next step requires explicit go-ahead
+before writing code.
+
 ### Corrected Phase 7's file naming/shape after a mix-up
 
 The previous Phase 7 write-up had the two new files' naming backwards
