@@ -18,6 +18,25 @@ reading it in full.
 
 ## 2026-12-18 — branch five-site-hydrology
 
+### Collapse dev/workplan.md's resolved phases to short pointers
+
+Trimmed `dev/workplan.md` from 695 to 164 lines. Collapsed Phases 0,
+1, 2, 2b, 5, 6, and 7 (all done/implemented) down to one-line-each
+pointers into `dev/worklog.md`, which already carries the full
+design/implementation record for each -- nothing substantive was
+lost, since every phase's detail was already duplicated there via
+worklog entries made at the time. Also collapsed the two resolved
+"Unresolved issues" (WES `Exclude`-column discards, ESS's
+trailing-NA Phase 2 crash) to single-line pointers, leaving the
+still-open OTH logger-count-mismatch issue in full. Left Phase 3
+(fill-height predictor plumbing) and Phase 4 (extend the regression
+with fill height) untouched since neither is started. Moved Phase
+7's "parked" downstream-reporting idea into the Deferred section as
+its own bullet, alongside the pre-existing per-deployment sign-off
+bullet. Updated the stale "Logger recalibration: quantify only for
+now" decision bullet, since Phase 7 has since wired recalibration
+into the regression.
+
 ### Remove the stale repo-committed inundation_metrics/Data/<SITE>/ raw copies
 
 Removed the `OTH`/`RED`/`WEL`/`WES` folders under
