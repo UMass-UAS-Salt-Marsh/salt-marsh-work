@@ -18,6 +18,33 @@ reading it in full.
 
 ## 2026-12-17 — branch five-site-hydrology
 
+### Fleshed out dev/workplan.md Phase 7's design with the user's calibrated-elevations-file proposal
+
+Discussed and settled the design for wiring logger recalibration into
+the inundation_metrics regression: two new per-deployment files, both
+unprefixed and living in the deployment folder (not `analysis_dir`)
+-- `calibrated_elevations.csv` (`serial`/`original_elevation`/
+`elevation`, read by `inundation_metrics/` going forward instead of
+`recalibration_summary.csv` directly) and `parameters.par` (optional
+YAML, two flags: `no_manual_exclusion` and `no_recalibration`, both
+defaulting to `false`). Clarified via back-and-forth that the two
+flags gate two separate consumption points rather than the existing
+`recalibrate()` quantify/report step (which stays ungated so the
+report remains usable for doing the manual review in the first
+place): a new finalize step requires `do_not_recalibrate.csv` before
+writing `calibrated_elevations.csv` unless `no_manual_exclusion` is
+`true`, and `inundation_metrics/`'s read path requires
+`calibrated_elevations.csv` before proceeding unless `no_recalibration`
+is `true` -- both erroring defensively rather than silently falling
+back, since `parameters.par`'s absence (the common case, since only
+PEG has completed manual review) means both flags default `false`.
+Rewrote `dev/workplan.md`'s Phase 7 section with this full design,
+replacing the earlier open-ended "where to wire it in" options. Left
+open: exact function names/locations, `calibrated_elevations.csv`'s
+final filename (currently a placeholder), and test coverage shape.
+No code changes yet -- still at the planning stage, pending final
+sign-off before implementing.
+
 ### Added dev/workplan.md Phase 7: a sketch for wiring recalibration into the inundation_metrics regression
 
 Per the user's request, added a new "Phase 7" section to
