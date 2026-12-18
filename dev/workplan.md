@@ -56,6 +56,34 @@ of this repo/plan.
 
 See `dev/worklog.md` for the verification history behind this table.
 
+## Logger recalibration status by deployment (as of 2026-12-18)
+
+Quantify (`logger_recalibration/01_quantify_recalibration.R`) has been
+run for all 8 deployments below -- each already has a
+`recalibration_summary.csv`/`recalibration_consensus.csv`/
+`recalibration_report.html` in its `analysis/` dir. What's gating
+`recalibration_complete` is manual review (the user, not Claude) of
+each deployment's report for the geographic-pattern check described
+in `README.md`'s `logger_recalibration/` section.
+
+| site | date_deployed | manual review | recalibration_complete | notes |
+| ---- | ------------- | -------------- | ----------------------- | ----- |
+| peg  | 2023_08_03    | done            | `yes`                    | `do_not_recalibrate.csv` present; `peg_2023_08_03_recalibrated.csv` written and verified against `inundation_metrics/` (2026-12-18) |
+| oth  | 2022_07_07    | pending         | --                       | |
+| wel  | 2022_10_19    | pending         | --                       | |
+| peg  | 2025_10_28    | pending         | --                       | |
+| rr   | 2022_09_15    | pending         | --                       | |
+| wes  | 2022_08_15    | pending         | --                       | |
+| wes  | 2025_10_21    | pending         | --                       | |
+| ess  | 2023_07_07    | pending         | --                       | |
+
+All seven pending deployments now have a `recalibration_parameters.yml`
+on the NAS (created 2026-12-18 by re-running
+`logger_recalibration/01_quantify_recalibration.R`), all flags at
+their `FALSE` default -- they're uniformly "not yet reviewed" rather
+than partway through; flip `recalibration_complete`/`no_recalibration`
+per deployment once reviewed.
+
 ## Context / decisions made with the user
 
 - **Fill-height / ground-raster readiness**: only RED (`rr`) has a
@@ -68,7 +96,7 @@ See `dev/worklog.md` for the verification history behind this table.
   actual use is each deployment's manual sign-off, tracked under
   "Deferred" below.
 
-## Phases 0–2, 2b, 5, 6, 7 — done
+## Phases 0–2, 2b, 5, 6, 7, 8 — done
 
 All implemented and verified; full detail (design discussion, plan,
 file-by-file changes, test/lint/render verification) lives in
@@ -100,6 +128,13 @@ file-by-file changes, test/lint/render verification) lives in
   `dev/worklog.md`, 2026-12-17/18, for the design discussion and
   implementation record. Remaining real-world rollout (per-deployment
   sign-off) is tracked under "Deferred" below.
+- **Phase 8** — per-deployment hydrology report
+  (`analysis_dir/hydrology_report.html`) and metrics CSV
+  (`analysis_dir/inundation_metrics.csv`, via new
+  `write_deployment_metrics()`), alongside the existing
+  cross-deployment report/`Model_Coefficients.csv`. Runs
+  unconditionally, independent of recalibration sign-off. See
+  `dev/worklog.md`, 2026-12-18.
 
 ## Phase 3 — Fill-height predictor plumbing (RED only, this round)
 

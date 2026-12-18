@@ -153,11 +153,22 @@ folder per deployment.
   `inundation_metrics/Data/sites.txt` with deployments found on the
   NAS (`rr`, `oth`, `wes`, `wel`, `peg`, `ess`), reads calibrated
   logger files plus a deployment file, calls
-  `calculate_inundation_metrics()`, and writes the combined result to
-  `inundation_metrics/Data/sites_combined.Rds`.
+  `calculate_inundation_metrics()`, writes that deployment's metrics
+  to `analysis_dir/inundation_metrics.csv` via
+  `write_deployment_metrics()`, and writes the combined result across
+  every deployment to `inundation_metrics/Data/sites_combined.Rds`.
+  After the combine, it also renders `02_hydrology_regression_and_
+  plots.Rmd` once per successfully processed deployment, scoped to
+  just that deployment, to `analysis_dir/hydrology_report.html` --
+  unconditional, independent of recalibration sign-off.
 * `02_hydrology_regression_and_plots.Rmd` — consumes
   `sites_combined.Rds`, produces scatter plots and a per-site/per-
-  response linear model table (`Model_Coefficients.csv`).
+  response linear model table (`Model_Coefficients.csv`). Takes
+  optional `site`/`date_deployed` params (both `NULL` by default); when
+  both are supplied it scopes every chunk to that one deployment and
+  skips the `Model_Coefficients.csv` write (a cross-deployment
+  artifact) -- see `01_calculate_metrics_and_combine.R`'s per-
+  deployment render above.
 * Key shared functions: `calculate_inundation_metrics()`
   (orchestrator); `read_logger()`/`process_logger()` (read one
   calibrated file, standardize its depth column, restrict to the

@@ -67,6 +67,11 @@ for (i in seq_len(nrow(sites))) {
       im$Site <- site
       im$deployment_date <- date_deployed
 
+      analysis_dir <- pathtools::get_path("analysis_dir", site = site,
+                                          date_deployed = date_deployed)
+      write_deployment_metrics(im, file.path(analysis_dir,
+                                             "inundation_metrics.csv"))
+
       result[[length(result) + 1]] <- im
    }
 }
@@ -74,3 +79,26 @@ for (i in seq_len(nrow(sites))) {
 data <- do.call(rbind, result)
 
 readr::write_rds(data, "inundation_metrics/Data/sites_combined.Rds")
+
+# Per-deployment hydrology report -- rendered after sites_combined.Rds
+# is refreshed above, so each render reads current data rather than a
+# previous run's stale copy. Runs unconditionally for every
+# successfully processed deployment, independent of recalibration
+# sign-off, so a deployment's metrics are visible before its sign-off
+# too. See dev/workplan.md, Phase 8.
+deployment_keys <- unique(data[c("Site", "deployment_date")])
+for (i in seq_len(nrow(deployment_keys))) {
+   site <- deployment_keys$Site[i]
+   date_deployed <- deployment_keys$deployment_date[i]
+   analysis_dir <- pathtools::get_path("analysis_dir", site = site,
+                                       date_deployed = date_deployed)
+   report_path <- rmarkdown::render(
+      input       = "inundation_metrics/02_hydrology_regression_and_plots.Rmd",
+      params      = list(site = site, date_deployed = date_deployed),
+      output_file = "hydrology_report.html",
+      output_dir  = analysis_dir,
+      envir       = new.env(parent = globalenv()),
+      quiet       = TRUE
+   )
+   message("Rendered: ", report_path)
+}

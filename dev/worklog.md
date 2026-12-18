@@ -18,6 +18,93 @@ reading it in full.
 
 ## 2026-12-18 — branch five-site-hydrology
 
+### Run PEG 2023_08_03's recalibration and inundation metrics; implement Phase 8
+
+Ran the actual end-to-end verification that Phase 7's wiring works
+against real data, then implemented Phase 8 (per-deployment hydrology
+report + metrics CSV) on top of it.
+
+**Recalibration run**: confirmed PEG `2023_08_03`'s NAS
+`recalibration_parameters.yml` already had `recalibration_complete:
+yes` (user's own manual sign-off, done outside this session) but no
+`peg_2023_08_03_recalibrated.csv` existed yet. Ran
+`recalibrate("peg", "2023_08_03")` directly -- wrote
+`peg_2023_08_03_recalibrated.csv` (17 of 40 loggers corrected) and
+confirmed `Original Elevation`/`Elevation` look right (unchanged
+loggers keep the same value in both columns; corrected ones differ by
+the per-logger `mean_wse_diff`). Then re-ran
+`logger_recalibration/01_quantify_recalibration.R` (the full batch
+driver) to pick up the other 7 deployments too -- this seeded a
+default-all-`FALSE` `recalibration_parameters.yml` for each of them
+(none existed before), without touching PEG's already-`true` flags.
+Updated the new "Logger recalibration status by deployment" table in
+`dev/workplan.md` to record this. No repo-tracked files changed by
+either run -- all writes landed on the NAS.
+
+**Phase 8 design note**: decision 1's original recommendation was to
+render the per-deployment report immediately after
+`calculate_inundation_metrics()`, inside `01`'s first per-deployment
+loop -- mirroring `recalibrate()`. In practice that would render from
+a *stale* `sites_combined.Rds` (the Rmd reads that file itself rather
+than taking `data` as an argument, and the first loop runs before the
+combine/write-back happens). Fixed by rendering in a second pass,
+after `data <- do.call(rbind, result)` and `write_rds()` -- looping
+over `unique(data[c("Site", "deployment_date")])` so each render reads
+the just-refreshed file. The new metrics-CSV write stayed in the
+first loop (no staleness concern there -- it writes `im` directly, not
+something read back off disk).
+
+**Implementation**:
+- `inundation_metrics/02_hydrology_regression_and_plots.Rmd` gained a
+  `params: {site: NULL, date_deployed: NULL}` YAML block; the setup
+  chunk sets `single_deployment <- !is.null(params$site) &&
+  !is.null(params$date_deployed)` and filters `data` to that
+  site/`deployment_date` when both are supplied; the fit-models chunk
+  skips the `Model_Coefficients.csv` write (guarded on
+  `!single_deployment`) since that file is a cross-deployment
+  artifact, but still shows the `kable()` table inline either way.
+- New `R/write_deployment_metrics.R` (`write_deployment_metrics(im,
+  output_file)`): creates the parent dir if needed and writes `im` as
+  a CSV. One function, one file, roxygen-documented, per convention --
+  gives the write a stable, testable, reusable name rather than
+  inlining `dir.create()`/`write_csv()` directly in the driver script.
+  New `tests/testthat/test-write_deployment_metrics.R` covers it
+  (writes to a nested nonexistent dir, round-trips the content).
+- `inundation_metrics/01_calculate_metrics_and_combine.R`: after
+  tagging `im$Site`/`im$deployment_date` in the first loop, resolves
+  `analysis_dir` via `pathtools::get_path()` and calls
+  `write_deployment_metrics(im, file.path(analysis_dir,
+  "inundation_metrics.csv"))`. After the combine/`write_rds()`, a new
+  second loop renders `02_hydrology_regression_and_plots.Rmd` with
+  `params = list(site =, date_deployed =)` to
+  `analysis_dir/hydrology_report.html`, for every deployment that
+  made it into `data` -- unconditional, independent of
+  `recalibration_complete`/`no_recalibration`.
+- Updated `README.md`'s `inundation_metrics/` section to describe both
+  new behaviors.
+- Full suite (139 tests, up from 138) passes. Linted all 4 touched
+  files; fixed the 2-space-indent/line-length hits in the lines this
+  change actually added to the Rmd (its pre-existing body has
+  unrelated 2-space-indent lint debt throughout, left alone per
+  CLAUDE.md's drive-by-cleanup rule) and in the new test file.
+
+**End-to-end verification**: re-ran `01_calculate_metrics_and_combine.R`
+for real. All 7 not-yet-signed-off deployments skipped with the
+expected "hasn't been marked complete" message (same as before Phase
+8 -- this is Phase 7's gating, unchanged); PEG `2023_08_03` succeeded.
+Confirmed `inundation_metrics.csv` was written to its `analysis/` dir
+with the full per-logger metrics table (`Proportion_Time_Inundated`,
+`Elevation`, etc., tagged `Site`/`deployment_date`), `hydrology_report
+.html` rendered cleanly with the single-site coefficient table, and
+`Model_Coefficients.csv` was untouched (confirms the single-deployment
+guard). `sites_combined.Rds` is now correctly scoped to just PEG
+`2023_08_03` (40 rows) -- down from all 8 deployments previously,
+which was stale relative to Phase 7's gating (generated before that
+gating actually took effect in a real run). User renamed the old
+`inundation_metrics/02_hydrology_regression_and_plots.html` to
+`...-pre-recalibation.html` to diff against once the cross-deployment
+report is re-rendered after every deployment is signed off.
+
 ### Collapse dev/workplan.md's resolved phases to short pointers
 
 Trimmed `dev/workplan.md` from 695 to 164 lines. Collapsed Phases 0,
