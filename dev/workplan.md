@@ -544,11 +544,17 @@ rather than writing unconditionally):
   Elevation` (a copy of `Elevation`), then overwrites `Elevation`
   with `original_elevation - mean_wse_diff` for `use == TRUE`
   serials.
-- `recalibrate()` also **auto-creates `recalibration_parameters.yml`
-  with all three flags `false`, but only if the file doesn't already
-  exist** -- it never overwrites an existing one, so a human's
-  `recalibration_complete: true` (or either other flag) is never
-  clobbered by a later rerun.
+- `recalibrate()` also manages `recalibration_parameters.yml` itself,
+  handling three cases so the file stays forward-compatible as flags
+  get added over time:
+  - **Missing entirely** -- create it with all three flags set to
+    their defaults (`false`).
+  - **Exists, but missing one or more of the three flags** -- add
+    just the missing flags with their default values and write the
+    file back; flags already present are left untouched.
+  - **Exists with all three flags present** -- do nothing. A human's
+    `recalibration_complete: true` (or either other flag) is never
+    clobbered by a later rerun.
 - Because the write is now gated the same way `inundation_metrics/`'s
   trust check is gated, the recalibrated file's mere existence is
   itself a reliable signal that it was reviewed and approved -- there
@@ -613,10 +619,10 @@ user, rather than a silent fallback.
    ignores unrecognized columns -- check before assuming it's a
    drop-in read.
 3. Test coverage shape: likely covers `recalibrate()`'s gated write
-   (both the write and skip-write branches), the
-   auto-create-only-if-missing behavior for
-   `recalibration_parameters.yml`, the `warning()` consistency check,
-   and the new resolution function's three-way branch
+   (both the write and skip-write branches), all three
+   `recalibration_parameters.yml` handling cases (missing entirely,
+   present-but-partial, fully present), the `warning()` consistency
+   check, and the new resolution function's three-way branch
    (`recalibration_complete` / `no_recalibration` / neither -> error).
 
 **Status**: not started -- design decided, implementation plan above

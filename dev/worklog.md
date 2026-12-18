@@ -18,6 +18,19 @@ reading it in full.
 
 ## 2026-12-18 — branch five-site-hydrology
 
+### Make recalibration_parameters.yml handling forward-compatible with new flags
+
+Expanded Phase 7's handling of a preexisting `recalibration_parameters.yml`
+to cover future flag additions: if the file doesn't exist,
+`recalibrate()` creates it with all current flags at their defaults;
+if it exists but is missing one or more of the current flags, it adds
+just the missing ones at their default values and writes the file
+back, leaving existing flags untouched; if it already has all current
+flags, it's left alone entirely. Updated `dev/workplan.md`'s
+"Who writes the recalibrated file" section and the test-coverage
+bullet to describe all three cases. Still not implemented -- planning
+only.
+
 ### Gate Phase 7's recalibrated-file write by flag instead of writing unconditionally
 
 Revised the previous day's decision ("recalibrate() writes
