@@ -18,6 +18,59 @@ reading it in full.
 
 ## 2026-12-18 — branch five-site-hydrology
 
+### Implement Phase 7: wire logger recalibration into the inundation_metrics regression
+
+Implemented the full Phase 7 design. New
+`R/read_recalibration_parameters.R` manages
+`recalibration_parameters.yml` (auto-creates with all-false defaults
+if missing, backfills any missing flags into an existing file, leaves
+a complete file untouched). New `R/write_recalibrated_deployments.R`
+copies a raw deployment file verbatim, adds an `Original Elevation`
+column, and overwrites `Elevation` with `original_elevation -
+mean_wse_diff` for every `use == TRUE` logger. `resolve_deployment_file()`
+gained an opt-in `apply_recalibration = FALSE` parameter: default
+behavior is unchanged (raw file only), but `apply_recalibration =
+TRUE` reads `recalibration_parameters.yml` and returns the
+recalibrated file when `recalibration_complete: true`, falls back to
+the raw file when `no_recalibration: true`, and errors otherwise (or
+if `recalibration_complete` is true but the recalibrated file doesn't
+exist). `recalibrate()` now reads/creates
+`recalibration_parameters.yml` up front, throws a hard error if
+`recalibration_complete: true` but `do_not_recalibrate.csv` is
+missing and `no_manual_exclusion` isn't true, and otherwise writes
+`<site>_<date_deployed>_recalibrated.csv` only when
+`recalibration_complete: true` and `no_recalibration: false`. Added
+two new `pathtools` templates (`recalibrated_deployment_file`,
+`recalibration_parameters_file`) to `inundation_metrics/paths.yml`,
+and updated `01_calculate_metrics_and_combine.R`'s
+`resolve_deployment_file()` call to pass `apply_recalibration =
+TRUE`. Added new tests (`test-read_recalibration_parameters.R`,
+`test-write_recalibrated_deployments.R`) plus new cases in
+`test-recalibrate.R` and `test-resolve_deployment_file.R` covering
+the gated write, the consistency-check error, and
+`resolve_deployment_file()`'s three-way branch; updated the two
+pre-existing `recalibrate()` tests to override the new
+`recalibration_parameters_file` parameter. Full suite (54 tests)
+passes, all touched files lint clean. Verified end to end against
+real PEG `2023_08_03` data: first confirmed the default-flags call
+leaves `recalibration_complete` false and
+`resolve_deployment_file(apply_recalibration = TRUE)` errors clearly;
+then temporarily flipped `recalibration_complete` to true
+(`do_not_recalibrate.csv` already exists for this deployment) to
+confirm `recalibrate()` writes a correct
+`peg_2023_08_03_recalibrated.csv` (17 of 40 loggers corrected, exact
+match against `mean_wse_diff`) and that
+`resolve_deployment_file(apply_recalibration = TRUE)` then resolves
+to it -- then restored `recalibration_parameters.yml` to all-false
+and deleted the verification `recalibrated.csv`, leaving the real NAS
+deployment in its original (not-yet-signed-off) state. Updated
+`README.md`'s `logger_recalibration/` section to describe the new
+files/flags, and closed out `dev/workplan.md`'s Phase 7 with a note
+that `01_calculate_metrics_and_combine.R` will now hard-error for
+every deployment until at least one is signed off
+(`recalibration_complete: true` or `no_recalibration: true`), since
+none are yet.
+
 ### Resolve Phase 7's remaining open questions
 
 Went through the three "still open" items from Phase 7's design.

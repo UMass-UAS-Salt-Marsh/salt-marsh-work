@@ -68,6 +68,21 @@ paths:
     template: "{@deployment_dir}/{site}_{date_deployed}_do_not_recalibrate.csv"
     type: file
 
+  # Elevation-corrected counterpart to deployment_file_csv, written by
+  # recalibrate() once a deployment's recalibration_parameters_file
+  # says recalibration_complete: true and no_recalibration: false --
+  # see write_recalibrated_deployments() and dev/workplan.md, Phase 7.
+  recalibrated_deployment_file:
+    template: "{@deployment_dir}/{site}_{date_deployed}_recalibrated.csv"
+    type: file
+
+  # Per-deployment recalibration flags -- no site/date prefix, since
+  # deployment_dir already scopes that. See
+  # read_recalibration_parameters().
+  recalibration_parameters_file:
+    template: "{@deployment_dir}/recalibration_parameters.yml"
+    type: file
+
 # ---------------------------------------------------------------------
 # Parameter declarations
 # ---------------------------------------------------------------------

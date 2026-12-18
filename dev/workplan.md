@@ -656,8 +656,26 @@ eventually indicate recalibration took place, with a bit more detail
 -- but not a lot of machinery for it. No mechanism chosen yet;
 revisit later rather than deciding now.
 
-**Status**: not started -- design decided, implementation plan above
-ready for a final look before writing code.
+**Status**: implemented (2026-12-18). See `dev/worklog.md`,
+2026-12-18, for the full rundown: `R/read_recalibration_parameters.R`,
+`R/write_recalibrated_deployments.R`, `resolve_deployment_file()`'s
+new `apply_recalibration` parameter, `recalibrate()`'s gated write
+and consistency check, the two new `pathtools` templates, and
+`01_calculate_metrics_and_combine.R`'s updated call site.
+
+Every deployment's `recalibration_complete` is still `false` (nobody
+has signed off yet, including PEG -- its manual geographic-pattern
+review informed `do_not_recalibrate.csv`, but that's a separate step
+from marking `recalibration_complete: true`), so
+`01_calculate_metrics_and_combine.R` now hard-errors for every
+deployment until a human reviews and either sets
+`recalibration_complete: true` (once satisfied) or
+`no_recalibration: true` (to explicitly skip) in each deployment's
+`recalibration_parameters.yml`. This is the deliberate defensive
+default decided above, but it does mean the regression driver
+produces no output at all until at least one deployment is signed
+off -- worth doing before the next real run of
+`01_calculate_metrics_and_combine.R`.
 
 ## Deferred (tracked, not part of this plan)
 

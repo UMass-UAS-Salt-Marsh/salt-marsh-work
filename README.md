@@ -116,11 +116,33 @@ correction, regardless of `candidate`, by listing it (with a reason)
 in that deployment's optional
 `<site>_<date_deployed>_do_not_recalibrate.csv` file (read by
 `read_do_not_recalibrate()`) -- this sets its `blocked` column.
-`use <- candidate & !blocked` is the single column the
-`inundation_metrics/` regression pipeline is meant to read. On the
-map, a black dot marks `use`, a solid red dot marks a blocked
-candidate (override in effect), and a hollow red ring marks a
-blocked logger that wasn't a candidate anyway.
+`use <- candidate & !blocked` is the column
+`inundation_metrics/`'s regression pipeline reads once a deployment
+is signed off (see below). On the map, a black dot marks `use`, a
+solid red dot marks a blocked candidate (override in effect), and a
+hollow red ring marks a blocked logger that wasn't a candidate
+anyway.
+
+Once a deployment's manual review is done, a human sets
+`recalibration_complete: true` in its
+`recalibration_parameters.yml` (auto-created with every flag `false`
+by `recalibrate()`, which also backfills any flag a future version
+adds to an existing file). `recalibrate()` then writes
+`<site>_<date_deployed>_recalibrated.csv` -- every column of the
+deployment file plus `Original Elevation`, with `Elevation` replaced
+by `original_elevation - mean_wse_diff` for each `use == TRUE`
+logger -- which `resolve_deployment_file(site, date_deployed,
+apply_recalibration = TRUE)` then returns in place of the raw
+deployment file (used by `01_calculate_metrics_and_combine.R`,
+not by `recalibrate()` itself or either `.Rmd` report, which always
+read the raw file to avoid compounding the correction on reruns). A
+deployment with no recalibration at all can set `no_recalibration:
+true` to use raw surveyed elevations instead; without either flag,
+`inundation_metrics/` errors rather than guessing. Setting
+`recalibration_complete: true` with no
+`do_not_recalibrate.csv` on record is itself an error unless
+`no_manual_exclusion: true` -- that combination would claim review
+happened while showing no sign it did.
 
 * `recalibrate()` (in `R/`) — quantifies one site/deployment, writing
   `recalibration_summary.csv`/`recalibration_consensus.csv` to its

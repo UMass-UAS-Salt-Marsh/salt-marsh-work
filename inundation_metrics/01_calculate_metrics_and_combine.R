@@ -51,7 +51,8 @@ for (i in seq_len(nrow(sites))) {
       im <- tryCatch({
          calibrated_dir <- pathtools::get_path("calibrated_dir", site = site,
                                                date_deployed = date_deployed)
-         deployment_file <- resolve_deployment_file(site, date_deployed)
+         deployment_file <- resolve_deployment_file(site, date_deployed,
+                                                    apply_recalibration = TRUE)
          calculate_inundation_metrics(calibrated_dir = calibrated_dir,
                                       deployment_file = deployment_file,
                                       type_synonyms = type_synonyms)
