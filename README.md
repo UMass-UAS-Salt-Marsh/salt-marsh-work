@@ -147,10 +147,7 @@ Site data lives on the NAS, not in the repo: `inundation_metrics/
 paths.yml` (via `pathtools`) resolves each site/deployment's files
 under `{sites_data_root}/{site}/water_logger/{date_deployed}/`, with
 `raw/` and `calibrated/` logger files and an `analysis/` output
-folder per deployment. The older `inundation_metrics/Data/<SITE>/`
-folders still committed to the repo predate this migration and are
-no longer read by either driver; removing them is a deferred
-cleanup.
+folder per deployment.
 
 * `01_calculate_metrics_and_combine.R` — for each site in
   `inundation_metrics/Data/sites.txt` with deployments found on the

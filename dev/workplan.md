@@ -686,12 +686,9 @@ off -- worth doing before the next real run of
 - Full lidar CSF-tuning + ground-reference rollout for WEL, WES, PEG
   (no `runs.yml` entry) and OTH (no point cloud, photogrammetry DEM
   only) — needed before fill height can extend past RED.
-- Deciding whether/how to apply logger-recalibration offsets to
-  adjust elevations feeding the regression. The `do_not_recalibrate.csv`
-  file-layout decision and its wiring into `logger_recalibration/`
-  (producing `candidate`/`blocked`/`use`) are both done -- see
-  `dev/worklog.md`, 2026-12-17. What's left is wiring `use` into
-  `inundation_metrics/` itself: see Phase 7 above for the sketch
-  (mechanism, where it could go, open questions) -- not started.
-- Removing the repo-committed `inundation_metrics/Data/<SITE>/` raw
-  copies once the NAS migration is confirmed complete.
+- Each deployment's manual sign-off: `recalibration_complete` is
+  `false` for every deployment right now (the wiring itself is done,
+  see Phase 7 above), so `01_calculate_metrics_and_combine.R`
+  hard-errors until a human reviews and sets
+  `recalibration_complete: true` or `no_recalibration: true` per
+  deployment.

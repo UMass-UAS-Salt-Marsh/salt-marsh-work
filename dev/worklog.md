@@ -18,6 +18,21 @@ reading it in full.
 
 ## 2026-12-18 — branch five-site-hydrology
 
+### Remove the stale repo-committed inundation_metrics/Data/<SITE>/ raw copies
+
+Removed the `OTH`/`RED`/`WEL`/`WES` folders under
+`inundation_metrics/Data/` (15 files, ~190K total) via `git rm -r`.
+Confirmed via grep that nothing in `R/` or the driver scripts reads
+from these paths anymore -- the only hit was an unrelated comment in
+`R/read_logger.R` referencing an old example path -- consistent with
+the NAS migration (`inundation_metrics/paths.yml`) having fully
+replaced them. Dropped the now-done "removing them is a deferred
+cleanup" paragraph from `README.md`'s `inundation_metrics/` section,
+and replaced the stale deferred-cleanup bullet in `dev/workplan.md`
+with one reflecting Phase 7's actual current status (wiring is done;
+what's left is each deployment's manual `recalibration_complete`/
+`no_recalibration` sign-off).
+
 ### Implement Phase 7: wire logger recalibration into the inundation_metrics regression
 
 Implemented the full Phase 7 design. New
