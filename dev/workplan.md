@@ -562,10 +562,9 @@ rather than writing unconditionally):
 
 **How the three flags are used**:
 
-- `recalibration_complete` is the real gate: `inundation_metrics/`'s
-  deployment-file resolution (a *new, separate* function, not an
-  extension of `resolve_deployment_file()` -- see note below) reads
-  `recalibration_parameters.yml` and only reads
+- `recalibration_complete` is the real gate: when resolution is asked
+  to apply recalibration (see `apply_recalibration` below), it reads
+  `recalibration_parameters.yml` and only returns
   `<site>_<date_deployed>_recalibrated.csv` if
   `recalibration_complete: true`. Otherwise it requires
   `no_recalibration: true` to fall back to `deployments.csv` --
@@ -593,15 +592,29 @@ rather than writing unconditionally):
   but isn't signed off yet (the common/default state for every site
   but PEG).
 
-**Why `inundation_metrics/`'s resolution must be a separate
-function**: `recalibrate()` itself must always read the raw
-`deployments.csv`, never `<site>_<date_deployed>_recalibrated.csv`,
-as its own input -- otherwise each rerun would apply the correction
-on top of an already-corrected elevation, compounding it. So the two
-functions can't share one resolution path; `resolve_deployment_file()`
-(or whatever `recalibrate()` uses) stays untouched, and
-`inundation_metrics/` gets its own new function for the
-recalibrated-vs-raw choice.
+**One function, an opt-in parameter, not two functions**:
+`resolve_deployment_file()` already has three callers --
+`recalibrate()` itself (to find the raw file it corrects),
+`recalibration_report.Rmd`, and `logger_detail_report.Rmd` -- so it
+can't simply start returning the recalibrated file unconditionally:
+`recalibrate()` must always read the raw `deployments.csv` as its own
+input, never `<site>_<date_deployed>_recalibrated.csv`, or each
+rerun would apply the correction on top of an already-corrected
+elevation, compounding it. Resolved by adding an opt-in parameter
+rather than a second function:
+
+```r
+resolve_deployment_file(site, date_deployed, apply_recalibration = FALSE)
+```
+
+- Default `FALSE` preserves today's exact behavior (raw file,
+  csv-then-xlsx) -- `recalibrate()` and both `.Rmd` reports keep
+  calling it unchanged, with no changes needed at those call sites.
+- `01_calculate_metrics_and_combine.R` is the only caller that passes
+  `apply_recalibration = TRUE`, which triggers the
+  `recalibration_complete`/`no_recalibration` flag check above and
+  returns the recalibrated or raw path accordingly (erroring if
+  neither flag licenses a clear choice).
 
 This means `recalibration_parameters.yml`'s absence or
 `recalibration_complete: false` (the common case right now, since
@@ -610,22 +623,38 @@ hard-error for every other site/deployment rather than silently using
 uncorrected elevations -- a deliberate defensive default, per the
 user, rather than a silent fallback.
 
+**Resolved (2026-12-18)**:
+
+1. ~~Exact name/location for the new `inundation_metrics/`-side
+   resolution function~~ -- no new function; `resolve_deployment_file()`
+   itself gains the `apply_recalibration` parameter (see above), called
+   from `01_calculate_metrics_and_combine.R` with `apply_recalibration
+   = TRUE`.
+2. ~~Whether `read_water_logger_deployments()` needs any change to
+   tolerate the extra `Original Elevation` column~~ -- confirmed no
+   change needed. It normalizes column names, checks
+   `required_deployment_cols` as a *subset* (not an exact match), and
+   finishes with `select(deployments, all_of(final_cols))`, which
+   silently drops any extra column. `original_elevation` is simply
+   ignored on read, which is fine since `elevation` already holds the
+   calibrated value.
+
 **Still open before implementing**:
 
-1. Exact name/location for the new `inundation_metrics/`-side
-   resolution function (working name
-   `resolve_recalibrated_deployment_file(site, date_deployed)`) and
-   which driver file calls it.
-2. Whether `read_water_logger_deployments()` needs any change at all
-   to tolerate the extra `Original Elevation` column, or already
-   ignores unrecognized columns -- check before assuming it's a
-   drop-in read.
-3. Test coverage shape: likely covers `recalibrate()`'s gated write
+1. Test coverage shape: likely covers `recalibrate()`'s gated write
    (both the write and skip-write branches), all three
    `recalibration_parameters.yml` handling cases (missing entirely,
    present-but-partial, fully present), the consistency-check error,
-   and the new resolution function's three-way branch
-   (`recalibration_complete` / `no_recalibration` / neither -> error).
+   and `resolve_deployment_file()`'s new `apply_recalibration` branch
+   (`recalibration_complete` / `no_recalibration` / neither -> error),
+   on top of its existing csv/xlsx tests.
+
+**Parked, not part of this plan**: how (or whether) to track and
+surface that recalibration was applied further downstream in
+`inundation_metrics/`'s regression. The user wants reports to
+eventually indicate recalibration took place, with a bit more detail
+-- but not a lot of machinery for it. No mechanism chosen yet;
+revisit later rather than deciding now.
 
 **Status**: not started -- design decided, implementation plan above
 ready for a final look before writing code.

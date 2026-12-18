@@ -18,6 +18,31 @@ reading it in full.
 
 ## 2026-12-18 — branch five-site-hydrology
 
+### Resolve Phase 7's remaining open questions
+
+Went through the three "still open" items from Phase 7's design.
+(1) `inundation_metrics/`-side resolution: rather than a new, separate
+function, `resolve_deployment_file()` itself gains an opt-in
+`apply_recalibration = FALSE` parameter. `recalibrate()` and both
+`.Rmd` reports keep calling it with the default, unchanged, so they
+keep reading the raw `deployments.csv` (avoiding the
+compounding-correction risk a shared default would create);
+`01_calculate_metrics_and_combine.R` is the only caller that passes
+`apply_recalibration = TRUE`, triggering the
+`recalibration_complete`/`no_recalibration` flag check. (2) Confirmed
+by reading `R/read_water_logger_deployments.R` that no code change is
+needed for it to tolerate the new `Original Elevation` column --
+it already keeps only a fixed, required column set via `select(...,
+all_of(final_cols))`, silently dropping anything extra. (3) Test
+coverage shape confirmed as previously sketched, now covering the
+`apply_recalibration` branch instead of a separate function. Also
+explicitly parked (not part of this plan) deciding how recalibration
+should be tracked/surfaced further downstream in the regression --
+the user wants reports to eventually indicate it happened, with a bit
+more detail, but no mechanism chosen yet. Updated `dev/workplan.md`
+accordingly. Still not implemented -- planning only, but all open
+design questions are now resolved.
+
 ### Make the manual-exclusion consistency check an error, not a warning
 
 Changed Phase 7's consistency check inside `recalibrate()`: the
