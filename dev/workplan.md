@@ -489,25 +489,34 @@ is too high by that amount. So for a `use == TRUE` logger:
 corrected_elevation <- elevation - mean_wse_diff
 ```
 
-**Decided with the user (2026-12-17)**: rather than `inundation_metrics/`
+**Decided with the user (2026-12-17, corrected after an initial
+mix-up on file naming/shape)**: rather than `inundation_metrics/`
 reading `recalibration_summary.csv` directly, recalibration resolves
 to its own deployment-level data file -- same idea as
 `do_not_recalibrate.csv`, not a column bolted onto the field-data
 deployments file. Two new files per deployment, both living in the
 deployment folder (sibling of `<site>_<date_deployed>_deployments.csv`,
 *not* `analysis_dir` -- they're peer data artifacts, not analysis
-output), and both *not* prefixed with `<site>_<date_deployed>_` since
-the folder itself already scopes that:
+output):
 
-1. **`calibrated_elevations.csv`** (working name -- easy to rename
-   later) -- `serial`, `original_elevation`, `elevation` (the
-   corrected value), one row per logger in the deployment, covering
-   every logger (not just the ones recalibration actually scored --
-   anything not corrected just repeats `original_elevation`). This is
-   the file `inundation_metrics/` reads elevation from going forward.
-2. **`parameters.par`** -- optional, YAML content (extension doesn't
-   matter to `yaml::read_yaml()`), two flags, both defaulting to
-   `false` if the file -- or either key -- is missing:
+1. **`<site>_<date_deployed>_recalibrated.csv`** -- same prefix
+   convention as `deployments.csv`. Has *every* column the real
+   deployments file has (confirmed header for PEG `2023_08_03`: `Map
+   ID,Northings,Eastings,Elevation,Serial,Type,Water,Date
+   Deployed,Time Deployed,Date Pulled,Time Pulled,Notes,Calibrated,
+   Exclude`) plus one more: `Original Elevation` (space, Title Case,
+   matching the existing multi-word columns like `Date Deployed`).
+   `Elevation` holds the *calibrated* value; `Original Elevation`
+   preserves the surveyed one. One row per logger in the deployment
+   (covering every logger, not just the ones recalibration actually
+   scored -- anything not corrected just repeats the original
+   elevation in both columns). Structurally this is a drop-in
+   replacement for `deployments.csv` -- `inundation_metrics/`'s
+   resolution step picks between the two rather than reading
+   elevation out of a separate narrow file and joining it on.
+2. **`parameters.yml`** -- no site/date prefix (the folder already
+   scopes that). Optional; two flags, both defaulting to `false` if
+   the file -- or either key -- is missing:
 
    ```yaml
    no_manual_exclusion: false
@@ -523,30 +532,31 @@ otherwise let an unreviewed correction reach the regression):
   -- it keeps treating a missing `do_not_recalibrate.csv` as "nothing
   blocked yet" (today's behavior), so the report/map remain usable
   for doing the manual review in the first place. It does not write
-  `calibrated_elevations.csv`.
+  `<site>_<date_deployed>_recalibrated.csv`.
 - A new **finalize** step (function TBD, e.g.
-  `write_calibrated_elevations(site, date_deployed)`) is what actually
-  writes `calibrated_elevations.csv`. It requires
-  `do_not_recalibrate.csv` to exist *unless* `no_manual_exclusion:
-  true` -- errors clearly otherwise ("no manual review recorded for
-  this deployment; write `do_not_recalibrate.csv` (even if empty of
-  exclusions) or set `no_manual_exclusion: true` in `parameters.par`").
-  It reads `original_elevation` from `deployments.csv` for every
-  logger, and overlays `elevation <- original_elevation - mean_wse_diff`
-  for `use == TRUE` serials from `recalibration_summary.csv`.
-- `inundation_metrics/`'s read path (a new function, e.g.
-  `apply_calibrated_elevations(deployments, site, date_deployed)`,
-  called from `01_calculate_metrics_and_combine.R` right after
-  `read_water_logger_deployments()`) requires `calibrated_elevations.csv`
-  to exist *unless* `no_recalibration: true` -- errors clearly
-  otherwise ("no calibrated elevations for this deployment; run the
-  finalize step or set `no_recalibration: true` in `parameters.par`
-  to use raw surveyed elevations"). If present, joins its `elevation`
-  onto `deployments` by `serial`, replacing the raw value; if
-  `no_recalibration: true`, skips entirely and uses
-  `deployments.csv`'s `Elevation` as today.
+  `write_recalibrated_deployments(site, date_deployed)`) is what
+  actually writes `<site>_<date_deployed>_recalibrated.csv`. It
+  requires `do_not_recalibrate.csv` to exist *unless*
+  `no_manual_exclusion: true` -- errors clearly otherwise ("no manual
+  review recorded for this deployment; write `do_not_recalibrate.csv`
+  (even if empty of exclusions) or set `no_manual_exclusion: true` in
+  `parameters.yml`"). It copies `deployments.csv` verbatim into the
+  new file, adds `Original Elevation` (a copy of `Elevation`), then
+  overwrites `Elevation` with `original_elevation - mean_wse_diff` for
+  `use == TRUE` serials from `recalibration_summary.csv`.
+- `inundation_metrics/`'s deployment-file resolution (extending
+  `resolve_deployment_file()`, or a sibling function, for
+  `01_calculate_metrics_and_combine.R`'s use) requires
+  `<site>_<date_deployed>_recalibrated.csv` to exist *unless*
+  `no_recalibration: true` -- errors clearly otherwise ("no
+  recalibrated deployments file for this deployment; run the
+  finalize step or set `no_recalibration: true` in `parameters.yml`
+  to use raw surveyed elevations"). If present, that file is read
+  (via `read_water_logger_deployments()`, same as today) instead of
+  `deployments.csv`; if `no_recalibration: true`, resolution falls
+  back to `deployments.csv` as today.
 
-This means `parameters.par`'s absence (the common case right now,
+This means `parameters.yml`'s absence (the common case right now,
 since manual review is only done for PEG) makes `inundation_metrics/`
 hard-error for every other site/deployment rather than silently using
 uncorrected elevations -- a deliberate defensive default, per the
@@ -555,11 +565,13 @@ user, rather than a silent fallback.
 **Still open before implementing**:
 
 1. Exact names/locations for the two new functions
-   (`write_calibrated_elevations()`/`apply_calibrated_elevations()`
-   are working names) and which `R/`/driver files they go in.
-2. `calibrated_elevations.csv`'s exact filename -- confirmed to carry
-   no site/date prefix and live in the deployment folder, but the
-   base name itself is a placeholder pending confirmation.
+   (`write_recalibrated_deployments()` and whatever resolves which
+   deployment file `01_calculate_metrics_and_combine.R` reads) and
+   which `R/`/driver files they go in.
+2. Whether `read_water_logger_deployments()` needs any change at all
+   to tolerate the extra `Original Elevation` column, or already
+   ignores unrecognized columns -- check before assuming it's a
+   drop-in read.
 3. Test coverage shape: likely mirrors `test-read_do_not_recalibrate.R`
    (missing-file / present-file cases) for both new functions, plus
    the error-vs-proceed branching for each flag.

@@ -18,6 +18,31 @@ reading it in full.
 
 ## 2026-12-17 — branch five-site-hydrology
 
+### Corrected Phase 7's file naming/shape after a mix-up
+
+The previous Phase 7 write-up had the two new files' naming backwards
+and the elevations file's shape wrong, from a mistyped answer earlier
+in the conversation. Corrected per the user: the flags file is
+`parameters.yml` (not `.par`), no site/date prefix. The elevations
+file is `<site>_<date_deployed>_recalibrated.csv` -- same prefix
+convention as `deployments.csv` (not unprefixed as previously
+written), and instead of a narrow 3-column file, it carries every
+column the real deployments file has (confirmed the live header for
+PEG `2023_08_03`: `Map ID,Northings,Eastings,Elevation,Serial,Type,
+Water,Date Deployed,Time Deployed,Date Pulled,Time Pulled,Notes,
+Calibrated,Exclude`) plus a new `Original Elevation` column (Title
+Case with a space, matching the existing multi-word column
+convention); `Elevation` itself holds the calibrated value. This
+makes the new file a structural drop-in replacement for
+`deployments.csv` rather than a separate file to join elevation out
+of -- `inundation_metrics/`'s deployment-file resolution step would
+pick between the two files rather than reading elevation separately
+and overlaying it. Rewrote `dev/workplan.md`'s Phase 7 "Decided with
+the user" section accordingly; the two flags' gating logic
+(`no_manual_exclusion` for the finalize step, `no_recalibration` for
+`inundation_metrics/`'s read path) is unchanged from before, just
+renamed from `parameters.par`. No code changes yet.
+
 ### Fleshed out dev/workplan.md Phase 7's design with the user's calibrated-elevations-file proposal
 
 Discussed and settled the design for wiring logger recalibration into
