@@ -18,6 +18,23 @@ reading it in full.
 
 ## 2026-12-21 — branch five-site-hydrology
 
+### Resolve oth's missing site_footprint too
+
+Same fix as `ess` below, for `oth`: the user copied both
+`OTH_100ac_Mask_24Mar23.*` and `OTH_200ac_Mask_24Mar23.*` from their
+pre-migration location onto `sites_data_root/oth/site_footprint/`;
+copied the `100ac` set's six sidecar files to the canonical
+`oth_footprint.*` name in the same directory (`oth` was already in
+`lidar/paths.yml`'s `site` enum, unlike `ess`, so no config change
+needed here).
+
+Verified `resolve_ground_source("oth", method = "usgs")` resolves
+(4 USGS tiles, 2 newly downloaded via `download_usgs_tile()`) and
+re-ran `03_sink_fill.R` across all six sites: every site now
+succeeds, no skips remain. `oth`'s `fill_height`/`filled` rasters
+written to `U:/projects/uas_veg/sites/oth/hydrology/sink_fill/`.
+Not committed yet (NAS file copy only, nothing in the repo changed).
+
 ### Commit Phase 3 work; resolve ess's missing site_footprint
 
 Committed the previous session's sink-fill ground-source work
