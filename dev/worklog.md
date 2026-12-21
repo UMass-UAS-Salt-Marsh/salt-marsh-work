@@ -18,6 +18,41 @@ reading it in full.
 
 ## 2026-12-21 — branch five-site-hydrology
 
+### Document the QGIS-project cloning process (peg -> rr)
+
+Added `dev/make_qgis_project.md`, a runbook for building a new
+site's `<site>_hydrology.qgz` by cloning an existing one (we used
+`peg_hydrology.qgz` as the template to build `rr_hydrology.qgz`
+earlier this session) rather than building one from scratch in QGIS.
+Not tied to any R code -- this is a manual, scripted-edit process
+using Python (not R: plain `readLines()` and a couple of unrelated
+package-introspection calls segfaulted against this `.qgs` in this
+R environment, so the doc steers a fresh session straight to Python
+instead of re-discovering that the hard way), since `.qgz` is just a
+zip of a `.qgs` XML file plus a small style-db resource.
+
+The doc covers: extracting the template; a checklist of every
+category of site-specific reference found in the XML (footprint,
+breach-lines layer, recalibrated-logger CSV, inundation-metrics
+GeoPackage -- including an easy-to-miss absolute-path copy inside
+`<ProjectGpsSettings>` -- and the optional orthophoto context layer);
+confirming the sink-fill raster paths need *no* edit at all since
+they're already site-generic; gathering the new site's real paths
+before editing (deployment date, footprint file format/extension,
+which varies by site); picking an orthophoto via
+`U:\projects\uas_veg\unity\pars\sites.txt`'s `standard` column
+(flagged as low-stakes, since that layer is off by default and purely
+for visual context); an ordered list of exact full-string
+substitutions to make (not a blanket site-code find/replace, since
+footprint format and ortho filename genuinely change shape, not just
+spelling); repackaging into a `.qgz` with Python's `zipfile`; and a
+verification checklist -- every real path resolves on disk, the
+breaches GeoPackage correctly does *not* exist yet (never pre-create
+an empty one just to make the layer "valid," since an empty breaches
+file has the specific meaning "reviewed, no breach needed" --
+creating one here would falsely claim that review happened), no
+residual old-site-code references remain, and the XML still parses.
+
 ### Fix FillDepressions ponding bug in fill_sinks(); regenerate rr and peg sink-fill
 
 User noticed RR's fill_height raster looked wrong -- almost the
