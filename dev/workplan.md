@@ -151,7 +151,7 @@ orthophoto DEMs (`photo_dem`, under `legacy_data_root`) both live on
 `U:`, which is mounted, so those two sources are usable/testable
 right now.
 
-- [ ] New function `resolve_ground_source(site, method, date = NULL,
+- [x] New function `resolve_ground_source(site, method, date = NULL,
   photo_dem_source = NULL, target_epsg = 6491L)` in
   `R/resolve_ground_source.R` — read-only, returns an in-memory,
   reprojected `terra::SpatRaster` (no on-disk reprojected
@@ -170,27 +170,32 @@ right now.
   - `"usgs_plus_floor"` — reads
     `pathtools::get_path("corrected_ground_raster", ...)`. Same
     scratch dependency as `"csf"`.
-- [ ] New path templates in `inundation_metrics/paths.yml` (not
+- [x] New path templates in `inundation_metrics/paths.yml` (not
   `lidar/paths.yml` — hydrology output, per the existing
   organizational split), rooted under `sites_data_root` (on `U:`,
   independent of the scratch drive):
   `{sites_data_root}/{site}/hydrology/sink_fill/filled_<label>.tif` /
   `fill_height_<label>.tif`, where `<label>` disambiguates variants
   (e.g. `usgs`, `photo_dem_spring_hesai`, `csf_2022_05_14`).
-- [ ] New driver `inundation_metrics/03_sink_fill.R`: loops over the
+- [x] New driver `inundation_metrics/03_sink_fill.R`: loops over the
   six hydrology sites (rr, oth, wes, wel, peg, ess), calling
   `resolve_ground_source(site, method = "usgs")` then `fill_sinks()`
   for each, `tryCatch`-skipping (with a message) any site whose
   footprint/USGS-tile lookup fails — same failure-tolerant pattern
   `lidar/tuning/02_ground_reference_selection.R` already uses for its
-  `usgs_source`. `oth` and `ess` are expected to skip (no
-  `site_footprint` on disk yet).
-- [ ] Run it for `method = "usgs"` across all six sites (the testable
-  path right now); exercise `"photo_dem"` too for whichever sites
-  have `photo_dem` overrides recorded in `lidar/paths.yml` (currently
-  rr, oth, wel), since that source is also reachable without `E:`.
-  `"csf"`/`"usgs_plus_floor"` are implemented but deferred until the
-  scratch drive is back — see "Deferred" below.
+  `usgs_source`. `oth` is the only remaining skip (no `site_footprint`
+  on disk) — `ess` had the same issue, resolved 2026-12-21 (see
+  `dev/worklog.md`): copied its pre-migration footprint shapefile
+  (`ESS_100ac_Mask_27Mar23.shp`, found under `U:/projects/uas_veg/
+  to_file/Data_AllSites/Original Vector/Site Footprint/`) to the
+  canonical `ess_footprint.*` name under `sites_data_root`, and added
+  `ess` to `lidar/paths.yml`'s `site` enum (it was missing entirely).
+- [x] Ran it for `method = "usgs"` across all six sites -- `rr`,
+  `wes`, `wel`, `peg`, `ess` all succeed (skip-recompute on rerun);
+  `oth` still skips. `"photo_dem"` spot-checked for `rr` only
+  (resolves, already in EPSG:6491) -- not run as part of the driver
+  loop. `"csf"`/`"usgs_plus_floor"` remain deferred until the scratch
+  drive is back — see "Deferred" below.
 - [ ] Sample the fill-height raster at each site's logger
   easting/northing. `sample_dtm()` (`R/sample_dtm.R`) already does
   exactly this shape of work (bilinear sample + cache to CSV) for ECP
@@ -259,3 +264,9 @@ test instead (as `fill_sinks()` itself was — see `dev/worklog.md`,
 - How (or whether) to track and surface that recalibration was
   applied further downstream in `inundation_metrics/`'s regression
   output/reports. No mechanism chosen yet.
+- `oth`'s `site_footprint` is missing on disk the same way `ess`'s
+  was (see Phase 3) — `U:/projects/uas_veg/to_file/Data_AllSites/
+  Original Vector/Site Footprint/` has both `OTH_100ac_Mask_24Mar23`
+  and `OTH_200ac_Mask_24Mar23`, never migrated. Same fix as `ess`
+  (copy to canonical `oth_footprint.*` under `sites_data_root`) would
+  unblock it for `03_sink_fill.R`.

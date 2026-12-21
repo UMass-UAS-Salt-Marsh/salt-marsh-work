@@ -16,6 +16,48 @@ reading it in full.
 
 ---
 
+## 2026-12-21 — branch five-site-hydrology
+
+### Commit Phase 3 work; resolve ess's missing site_footprint
+
+Committed the previous session's sink-fill ground-source work
+(`f67d6a8`): `R/resolve_ground_source.R`,
+`inundation_metrics/03_sink_fill.R`, the `inundation_metrics/
+paths.yml` path templates, and the `dev/workplan.md`/`worklog.md`/
+`backlog.md` updates -- staged only those files, leaving unrelated
+pre-existing unstaged changes (`logger_recalibration/*`, the deleted
+`02_hydrology_regression_and_plots.html`) alone since they're another
+in-progress edit, not this session's work.
+
+Then chased down why `ess` was skipping `03_sink_fill.R`: its
+`sites_data_root/ess/site_footprint/` directory was empty, and
+separately `lidar/paths.yml`'s enumerated `site` parameter didn't
+list `"ess"` at all. Traced `ess`'s footprint to its pre-migration
+location -- `U:/projects/uas_veg/to_file/Data_AllSites/Original
+Vector/Site Footprint/ESS_100ac_Mask_27Mar23.shp` (plus a `200ac`
+sibling) -- the root `sites.txt`'s legacy `footprint` column paths
+resolve against, confirming every other migrated site's footprint
+came from the same tree. The user moved both `ESS_*ac_Mask_27Mar23.*`
+shapefiles onto `sites_data_root/ess/site_footprint/` directly, then
+asked for a copy of the `100ac` one under the canonical name (matching
+`wel`/`nor`/`bar`/`esx`'s `<site>_footprint.*` convention) so the
+default `site_footprint` template resolves it with no override
+needed: copied all six sidecar files (`.shp/.shx/.dbf/.prj/.cpg/.qmd`)
+to `ess_footprint.*` in the same directory. Added `ess` to `lidar/
+paths.yml`'s `site` enum (`[rr, oth, wel, nor, peg, bar, esx, wes,
+ess]`).
+
+Verified: `resolve_ground_source("ess", method = "usgs")` now resolves
+(one USGS tile, `be_19TCH354723.tif`, sensible elevation range) and
+`03_sink_fill.R` now succeeds for `ess` too -- wrote
+`U:/projects/uas_veg/sites/ess/hydrology/sink_fill/filled_usgs.tif`/
+`fill_height_usgs.tif`. Re-ran the full driver across all six sites:
+`rr`/`wes`/`wel`/`peg`/`ess` all skip-recompute or succeed; `oth` is
+now the only remaining skip (still no `site_footprint` on disk --
+same unmigrated-footprint issue as `ess` had, not yet addressed).
+Not committed yet -- `lidar/paths.yml`'s enum change and the NAS
+footprint-file copy are the only outstanding pieces from this entry.
+
 ## 2026-12-18 — branch five-site-hydrology
 
 ### Revise and implement Phase 3 — sink-fill ground-source selection
