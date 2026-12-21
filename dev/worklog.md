@@ -18,6 +18,61 @@ reading it in full.
 
 ## 2026-12-21 — branch five-site-hydrology
 
+### Update README with current recalibration/regression methods and new-site how-to checklists
+
+Updated `README.md` to catch up with code that had drifted out of
+sync with its descriptions, and added the two practical checklists
+the user asked for.
+
+Fixed stale/missing descriptions:
+- The `inundation_metrics` overview bullet called `fill_height`
+  "(anticipated)" -- it's implemented now (for breach-assessed
+  sites), so reworded to reflect that.
+- `01_calculate_metrics_and_combine.R`'s bullet didn't mention the
+  `fill_height` sampling step (`sites_with_fill_height` allowlist) or
+  the new `{site}_inundation_metrics.gpkg` export -- added both.
+- `02_hydrology_regression_and_plots.Rmd`'s bullet didn't mention the
+  two model families (`~Elevation` vs `~Elevation + fill_height`) or
+  the `Predictors`/`Fill_Height` columns in `Model_Coefficients.csv`
+  -- added.
+- `03_sink_fill.R`'s bullet said a missing breaches file "runs
+  unbreached, with a warning" with no mention of the empty-GeoPackage
+  "no breach needed" convention added earlier this session -- added
+  that distinction (warning vs. message) and noted its own site list
+  is hardcoded, not read from `sites.txt`.
+- Confirmed `logger_recalibration`'s existing "Method." prose section
+  was already accurate against the current code (`recalibrate.R`,
+  `read_recalibration_parameters.R`, `resolve_deployment_file.R`,
+  `assess_water_logger_errors.R`'s actual default values) -- no
+  changes needed there.
+
+Added two new "Running this for a new site" checklists (numbered,
+terse, user-facing -- what to create/set/run/assess, not what the
+code does internally), one under `logger_recalibration/` and one
+under `inundation_metrics/`:
+- `logger_recalibration`'s 8-step list covers: adding the site to
+  `sites.txt`/`selected_sites`, the raw/calibrated file layout, the
+  deployment-info file's required columns, running
+  `01_quantify_recalibration.R` (or `recalibrate()` directly),
+  reviewing `recalibration_report.html`'s map for geographic bias
+  patterns, the optional `do_not_recalibrate.csv`, setting
+  `recalibration_complete`/`no_manual_exclusion`/`no_recalibration`
+  in `recalibration_parameters.yml`, and the final rerun that
+  produces the `_recalibrated.csv` `inundation_metrics` reads.
+- `inundation_metrics`'s 9-step list covers: the
+  `logger_recalibration` prerequisite, adding the site to `01`'s
+  `selected_sites`, running `01` and assessing its `.gpkg`/
+  `hydrology_report.html` output, then the optional `fill_height`
+  path -- adding the site to `03_sink_fill.R`'s `sites` vector,
+  assessing the fill-height raster in QGIS for implausible pooling,
+  digitizing breach lines (or saving an empty GeoPackage for "no
+  breach needed"), adding the site to `sites_with_fill_height`, and
+  the `Model_Coefficients.csv` staleness caveat (`01`'s per-
+  deployment renders never trigger the full-combine write that
+  refreshes it).
+
+No code changes -- `README.md` only. Not yet committed.
+
 ### Condense workplan; add breach-assessment tracking; empty-GeoPackage convention
 
 Three things, all per direct request.
