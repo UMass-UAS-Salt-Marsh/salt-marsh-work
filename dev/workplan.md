@@ -213,6 +213,30 @@ NAS data, GDAL, or the WhiteboxTools binary. Verify by manual smoke
 test instead (as `fill_sinks()` itself was — see `dev/worklog.md`,
 2026-09-16), logged in the worklog.
 
+### Phase 3 addendum — road/culvert breaching + footprint clip (2026-12-21)
+
+`03_sink_fill.R`'s per-site loop now runs `read_road_breaches()` ->
+`breach_roads()` before `fill_sinks()`, and `crop_to_footprint()`
+after it -- see `dev/breach_roads.md` for the full design, decision
+history, and implementation record (not duplicated here).
+
+- [x] `R/breach_roads.R`, `R/read_road_breaches.R`,
+  `R/crop_to_footprint.R`, plus a new `road_breaches_file` path
+  template in `inundation_metrics/paths.yml`
+  (`{sites_data_root}/{site}/hydrology/{site}_breaches.gpkg`).
+- [x] `filled_ground_raster`/`fill_height_raster` are now clipped to
+  `site_footprint` (from `lidar/paths.yml`) and overwritten in place
+  as the final product -- no separate unclipped copy is kept.
+- [x] Ran the full breach + fill + clip pipeline live for `peg` (the
+  only site with digitized breach lines so far): breaching lowered
+  81 cells by up to 1.77 m at the two digitized crossings, and
+  dropped max fill height from 3.83 m (pre-breach reference, saved by
+  the user as `sink_fill_no_breach/`) to 0.89 m -- confirms the road
+  was damming a meaningful upstream area.
+- [ ] Digitize breach lines for the other five sites
+  (`<site>_breaches.gpkg`) as needed -- a site with none runs
+  unbreached, with a warning, so this can happen incrementally.
+
 ### Original plan (superseded, kept for reference)
 
 - Add `filled_ground_raster` / `fill_height_raster` path templates to

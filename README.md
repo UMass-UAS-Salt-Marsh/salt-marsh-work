@@ -169,6 +169,18 @@ folder per deployment.
   skips the `Model_Coefficients.csv` write (a cross-deployment
   artifact) -- see `01_calculate_metrics_and_combine.R`'s per-
   deployment render above.
+* `03_sink_fill.R` — per site, resolves a ground elevation raster
+  (`resolve_ground_source()`, one of `"usgs"`, `"photo_dem"`,
+  `"csf"`, or `"usgs_plus_floor"`), optionally breaches road/culvert
+  crossings digitized in `{site}_breaches.gpkg`
+  (`read_road_breaches()` + `breach_roads()` -- a site with none
+  runs unbreached, with a warning), sink-fills the result
+  (`fill_sinks()`, via `whitebox::wbt_fill_depressions()`), and
+  clips both the filled DTM and the fill-height raster to the site's
+  footprint (`crop_to_footprint()`), overwriting
+  `filled_ground_raster`/`fill_height_raster` in place as the final
+  product. See [`dev/breach_roads.md`](dev/breach_roads.md) for the
+  breaching/clipping design.
 * Key shared functions: `calculate_inundation_metrics()`
   (orchestrator); `read_logger()`/`process_logger()` (read one
   calibrated file, standardize its depth column, restrict to the

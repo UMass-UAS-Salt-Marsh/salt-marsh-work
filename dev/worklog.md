@@ -18,6 +18,135 @@ reading it in full.
 
 ## 2026-12-21 — branch five-site-hydrology
 
+### Update workplan.md / README.md for breaching + footprint clip
+
+User asked whether `dev/workplan.md` and `README.md` were up to
+date after the breaching/clipping work (previous two sub-entries
+below). They weren't:
+
+- `dev/workplan.md`'s Phase 3 described `03_sink_fill.R` as just
+  `resolve_ground_source()` -> `fill_sinks()` across all six sites,
+  with no mention of the new breach/clip steps, `dev/breach_roads.md`,
+  or the current peg-only real-world status. Added a "Phase 3
+  addendum" sub-section recording all three.
+- `README.md`'s `inundation_metrics/` section never documented
+  `03_sink_fill.R` at all (a gap predating this session -- Phase 3
+  itself was done 2026-12-18 per the workplan, also undocumented
+  there). Added a bullet covering the full pipeline: resolve ->
+  breach -> fill -> clip, pointing at `dev/breach_roads.md`.
+
+### Run breach + fill + clip pipeline live for peg
+
+First live run of the new breaching/clipping pipeline (previous
+sub-entry below). The user renamed the pre-breach
+`sites_data_root/peg/hydrology/sink_fill/` to `sink_fill_no_breach/`
+first, as a reference, then asked to run `03_sink_fill.R`'s logic for
+`peg` alone.
+
+Ran it (`resolve_ground_source("peg", "usgs")` ->
+`read_road_breaches()` -> `breach_roads()` -> `fill_sinks()` ->
+`crop_to_footprint()`, each step matching `03_sink_fill.R`'s per-site
+loop) and wrote `filled_usgs.tif`/`fill_height_usgs.tif` to the fresh
+`sink_fill/`.
+
+Verified the breach actually did something, not just ran without
+error: `breach_roads()` lowered 81 cells by up to 1.77 m (the two
+digitized crossings' sampled midpoint elevations dropped by 1.59 m
+and 0.74 m respectively). More importantly, compared the new
+fill-height raster against the `sink_fill_no_breach/` reference
+(cropped/resampled to the same grid first, since the new one is also
+footprint-clipped): max fill height dropped from 3.83 m to 0.89 m,
+139,373 cells had their fill height reduced by more than 5 cm (only
+35 increased, likely clip/resample edge noise), and total fill
+volume (sum of fill-height cells) dropped by roughly 10x (171,699 ->
+18,459, arbitrary units). Confirms the road was damming a
+meaningfully-sized upstream area pre-breach, and that breaching
+fixes it as intended.
+
+Not committed yet -- NAS raster writes only, nothing in the repo
+changed by this run itself.
+
+### Implement road/culvert breaching + footprint clip for sink-fill
+
+Implemented the plan in `dev/breach_roads.md` (design discussion
+happened earlier this session; see that file for the full rationale
+and decision history, not duplicated here).
+
+New functions:
+
+- `R/breach_roads.R` -- `breach_roads(dtm, segments, all_touched =
+  TRUE, only_lower = TRUE, sample_method = "bilinear")`. Lowers a
+  `terra::SpatRaster` along one or more straight-line segments
+  (`data.frame(x1, y1, x2, y2)`, already in the raster's CRS):
+  samples the DTM at each segment's two endpoints, rasterizes the
+  segment with `terra::cells(..., touches = all_touched)` (terra's
+  `ALL_TOUCHED` equivalent), and linearly interpolates elevation
+  along the touched cells by projecting each cell center onto the
+  segment. `only_lower = TRUE` takes `pmin(original, interpolated)`
+  so a cell is never raised. Stays file-I/O-free and CRS-agnostic --
+  purely a raster operation.
+- `R/read_road_breaches.R` -- `read_road_breaches(path, raster_crs)`.
+  Reads a per-site GeoPackage of breach line features, validates and
+  normalizes them, reprojects to `raster_crs` (via
+  `sf::st_transform()`, matching `sample_dtm()`'s existing CRS-
+  reprojection precedent), and returns the `segments` data frame
+  `breach_roads()` expects. Missing file -> `warning()` + `NULL` (lets
+  the caller proceed unbreached so the fill-height raster can be
+  inspected for implausible pooling, rather than hard-erroring).
+  Validation rejects a feature with more than one part or more than
+  two distinct vertices (a real multi-segment line), but **accepts
+  single-part `MULTILINESTRING`** and **collapses duplicated
+  consecutive vertices** -- both added after testing against the
+  user's real `peg_breaches.gpkg` (see below).
+- `R/crop_to_footprint.R` -- `crop_to_footprint(raster, footprint)`.
+  `terra::crop()` + `terra::mask()` against a footprint polygon
+  (reprojecting it to the raster's CRS if needed); accepts either
+  object or a path to either, for both arguments.
+
+Path/driver wiring:
+
+- `inundation_metrics/paths.yml`: new `road_breaches_file` template,
+  `{sites_data_root}/{site}/hydrology/{site}_breaches.gpkg`.
+- `inundation_metrics/03_sink_fill.R`: per site, after
+  `resolve_ground_source()` and before `fill_sinks()`, reads and
+  applies breach lines if `<site>_breaches.gpkg` exists; after
+  `fill_sinks()` writes its outputs, crops/masks both
+  (`filled_ground_raster`/`fill_height_raster`) to `site_footprint`
+  (resolved from `lidar/paths.yml` via
+  `pathtools::with_path_scheme()`, same pattern
+  `resolve_ground_source()` already uses) and overwrites them in
+  place via a temp file + copy (writing straight back to the path
+  being read from risks terra/GDAL read/write interleaving) --
+  confirmed with the user that these paths are the canonical final
+  product, not an intermediate worth preserving unclipped.
+
+Tests: `tests/testthat/test-breach_roads.R` (9 assertions, synthetic
+rasters, no NAS/WhiteboxTools dependency so these run as real
+automated tests), `test-read_road_breaches.R` (now 16 assertions
+across 8 `test_that()` blocks), `test-crop_to_footprint.R` (4
+assertions). Full suite green via `devtools::load_all()` +
+`testthat::test_dir("tests/testthat")`. Linted all new/changed files
+with `lintr::lint()` against the project's `.lintr` -- clean after
+fixing a few line-length/hanging-indent hits.
+
+Real-data validation: the user had started digitizing breach lines
+(`U:/projects/uas_veg/sites/peg/hydrology/peg_breaches.gpkg`, 2
+features) while this was being implemented. Ran `read_road_breaches()`
+against it directly and found two things the original design hadn't
+anticipated: both features were typed `MULTILINESTRING` with a single
+part each (QGIS/GDAL commonly declares a line layer "Multi" even when
+every feature is a single part), and one feature had a duplicated
+trailing vertex (3 coordinates, last two identical -- a likely
+double-click-to-end digitizing artifact). Fixed `read_road_breaches()`
+to handle both cases rather than rejecting them, added regression
+tests for each, and reconfirmed it now resolves `peg_breaches.gpkg`
+to two correct segments.
+
+Not yet done: no breach lines have been run through the full live
+pipeline (`breach_roads()` + `fill_sinks()` + footprint clip) -- next
+step is an actual `inundation_metrics/03_sink_fill.R` run for `peg`.
+Nothing committed yet.
+
 ### Resolve oth's missing site_footprint too
 
 Same fix as `ess` below, for `oth`: the user copied both

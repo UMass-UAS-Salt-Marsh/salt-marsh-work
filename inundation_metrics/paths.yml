@@ -102,6 +102,15 @@ paths:
     template: "{@sink_fill_dir}/fill_height_{ground_source}.tif"
     type: file
 
+  # Manually digitized road/culvert breach lines -- see
+  # read_road_breaches()/breach_roads() and dev/breach_roads.md. A
+  # site with no crossings to breach simply has no file here;
+  # read_road_breaches() warns and skips breaching rather than
+  # erroring.
+  road_breaches_file:
+    template: "{@sites_data_root}/{site}/hydrology/{site}_breaches.gpkg"
+    type: file
+
 # ---------------------------------------------------------------------
 # Parameter declarations
 # ---------------------------------------------------------------------
