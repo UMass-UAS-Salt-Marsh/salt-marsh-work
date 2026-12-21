@@ -96,6 +96,25 @@ test_that("read_road_breaches() warns and returns NULL for a missing file", {
    expect_null(result)
 })
 
+test_that("read_road_breaches() messages, not warns, on an empty file", {
+
+   # An empty-but-valid GeoPackage marks a site that's been reviewed
+   # and genuinely has no crossings to breach -- distinct from a
+   # missing file, which means "not yet assessed."
+   path <- tempfile(fileext = ".gpkg")
+   on.exit(unlink(path))
+
+   lines <- sf::st_sf(id = integer(0),
+                      geometry = sf::st_sfc(crs = 4326))
+   sf::st_write(lines, path, quiet = TRUE)
+
+   expect_no_warning(
+      expect_message(result <- read_road_breaches(path, raster_crs = 4326),
+                     "no breaches needed")
+   )
+   expect_null(result)
+})
+
 test_that("read_road_breaches() errors on a line with more than two vertices", {
 
    path <- tempfile(fileext = ".gpkg")

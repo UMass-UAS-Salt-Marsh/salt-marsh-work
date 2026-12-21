@@ -21,7 +21,10 @@
 # A site with no <site>_breaches.gpkg (see dev/breach_roads.md) runs
 # unbreached, with a warning -- inspect its fill-height raster for
 # implausible pooling behind roads to decide whether breach lines need
-# digitizing for it.
+# digitizing for it. A site that's been reviewed and genuinely has no
+# crossings to breach gets an empty (zero-feature) <site>_breaches.gpkg
+# instead of no file at all -- that runs unbreached silently (a
+# message, not a warning), recording that the review happened.
 #
 # Run from the project root in RStudio so relative paths resolve.
 #------------------------------------------------------------------------------#

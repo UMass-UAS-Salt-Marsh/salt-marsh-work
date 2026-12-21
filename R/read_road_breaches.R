@@ -13,6 +13,16 @@
 #' undammed road, which is the signal that a site needs breach lines
 #' digitized.
 #'
+#' A site that's been reviewed and genuinely has no road/culvert
+#' crossings to breach is distinguished from one that just hasn't
+#' been looked at yet by creating `path` as a valid but **empty**
+#' GeoPackage (a line layer with zero features, e.g. via
+#' `sf::st_write()` on a zero-row `sf` object, or by digitizing
+#' nothing in QGIS and saving). That case is reported with a
+#' `message()`, not a `warning()`, and also returns `NULL` -- a
+#' missing file means "not yet assessed"; an empty file means
+#' "assessed, no breach needed."
+#'
 #' Multiple *separate* single-segment features in one file are
 #' expected and fine whenever a site has more than one crossing to
 #' breach -- what's rejected is a single feature that is itself
@@ -31,8 +41,9 @@
 #'    accepted in any form [`sf::st_transform()`] understands.
 #'
 #' @return A data frame with columns `x1, y1, x2, y2` (one row per
-#'    breach segment, reprojected to `raster_crs`), or `NULL` (with a
-#'    warning) if `path` doesn't exist.
+#'    breach segment, reprojected to `raster_crs`), or `NULL` if
+#'    `path` doesn't exist (with a warning) or exists but has no
+#'    features (with a message instead).
 #'
 #' @examples
 #' \dontrun{
@@ -58,6 +69,15 @@ read_road_breaches <- function(path, raster_crs) {
    }
 
    lines <- sf::st_read(path, quiet = TRUE)
+
+   if (nrow(lines) == 0L) {
+      message(
+         "read_road_breaches(): ", path, " exists but has no ",
+         "features -- treating this as a reviewed site with no ",
+         "breaches needed."
+      )
+      return(NULL)
+   }
 
    geom_types <- as.character(sf::st_geometry_type(lines))
    bad_type   <- which(!geom_types %in% c("LINESTRING", "MULTILINESTRING"))

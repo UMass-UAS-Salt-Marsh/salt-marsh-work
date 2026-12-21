@@ -18,6 +18,239 @@ reading it in full.
 
 ## 2026-12-21 — branch five-site-hydrology
 
+### Condense workplan; add breach-assessment tracking; empty-GeoPackage convention
+
+Three things, all per direct request.
+
+1. Added a convention for marking a site "reviewed, no breach needed"
+   distinct from "not yet assessed": `R/read_road_breaches.R` now
+   checks `nrow(lines) == 0L` right after reading the GeoPackage and,
+   if so, emits a `message()` (not a `warning()`) and returns `NULL`
+   -- "exists but has no features -- treating this as a reviewed site
+   with no breaches needed." A missing file still warns ("not yet
+   assessed"); an empty-but-valid GeoPackage at the same path is now a
+   deliberate, distinguishable "assessed, no breach needed" signal,
+   created via `sf::st_write()` on a zero-row `sf` object (or by
+   digitizing nothing in QGIS and saving). Added a regression test
+   (`read_road_breaches() messages, not warns, on an empty file`)
+   asserting `expect_message()`/`expect_no_warning()`/`expect_null()`.
+   Updated the function's roxygen doc,
+   `inundation_metrics/03_sink_fill.R`'s header comment, and
+   `dev/breach_roads.md`'s decision point 1 and status section to
+   document this. Created
+   `U:/projects/uas_veg/sites/ess/hydrology/ess_breaches.gpkg` as an
+   empty GeoPackage (CRS EPSG:6491, matching `peg_breaches.gpkg`'s
+   CRS) to record that ESS has been reviewed and doesn't need a
+   breach line -- verified end to end against the real file
+   (`read_road_breaches()` messages and returns `NULL` as designed).
+   Full test suite green (181 passed) and `lintr` clean on both
+   changed files after fixing one overlong `test_that()` title.
+
+2. Refreshed the recalibration status: reran
+   `logger_recalibration/01_quantify_recalibration.R` (the user had
+   already fixed ESS's `recalibration_parameters.yml`, setting
+   `no_manual_exclusion: true`) -- this produced
+   `ess_2023_07_07_recalibrated.csv` for the first time, resolving
+   `dev/workplan.md`'s Unresolved issue 4. Checked every deployment's
+   `recalibration_parameters.yml` plus
+   `do_not_recalibrate.csv`/`recalibrated.csv` existence directly on
+   the NAS to build an accurate status table: 7 of 8 deployments are
+   done, only `oth`/2022_07_07 remains pending (not yet manually
+   reviewed). Also caught and fixed a stale date in two tables -- WES's
+   second deployment is `2025_08_22` on disk, not `2025_10_21` as
+   previously recorded.
+
+3. Rewrote `dev/workplan.md`: condensed the long, now-largely-duplicate
+   Phase 3 (plus its "addendum" and "Original plan" sub-sections) and
+   Phase 4 sections down to short summary bullets inside the existing
+   "done phases" list (all of their full detail already lives in
+   `dev/worklog.md` and `dev/breach_roads.md`, so nothing was lost).
+   Replaced the old single "[ ] Digitize breach lines for the other
+   five sites" bullet with a new "## Breach assessment status"
+   section: explains the two ways to mark a site reviewed (digitize
+   real breach lines, or an empty GeoPackage for "no breach needed"),
+   and a per-site table (`peg`: breached; `ess`: no breach needed;
+   `rr`/`oth`/`wes`/`wel`: not assessed) with instructions for bringing
+   a newly-assessed site into `sites_with_fill_height`. Updated the
+   "Logger recalibration status by deployment" table and the "Context
+   / decisions made with the user" bullets to reflect current reality
+   (recalibration effectively done except `oth`; fill height no longer
+   "RED only" but gated on breach-assessment status instead). Struck
+   through Unresolved issue 4 as resolved. Updated two stale "Deferred"
+   bullets (lidar CSF/`usgs_plus_floor` rollout framing; the old
+   "`recalibration_complete` is `false` for every deployment" line,
+   which hasn't been true since Phase 7 rolled out).
+
+### Wire fill height into the regression, scoped to peg
+
+Implemented Phase 3's remaining sample+join step and Phase 4's
+regression extension (both previously only planned in
+`dev/workplan.md`), scoped to `peg` per direct instruction to develop
+and run on `peg` first, holding off on the other five sites until the
+ESS recalibration inconsistency clears and their fill rasters are
+assessed for missing breaches.
+
+`inundation_metrics/01_calculate_metrics_and_combine.R`: added
+`sites_with_fill_height <- c("peg")` near the top (comment explains
+the scoping rationale and what expands it later). In the
+per-deployment loop, right after `im` is built and before
+`write_deployment_metrics()`, set `im$fill_height <- NA_real_`
+unconditionally, then for sites in the allowlist: build
+`sf::st_as_sf(im, coords = c("Easting", "Northing"), crs = 26919,
+remove = FALSE)` (loggers are EPSG:26919; `fill_height_usgs.tif` is
+EPSG:6491 -- `sample_dtm()`'s `sf` branch reprojects automatically via
+`sf::st_transform()`), sample via `sample_dtm(fill_height_path,
+loggers_sf, output_csv = "<analysis_dir>/fill_height_samples.csv",
+overwrite = TRUE)`, assign `sampled$predicted` into `im$fill_height`.
+Wrapped in `tryCatch` per site/deployment so a missing raster just
+leaves `fill_height` `NA` with a message rather than crashing the
+whole combine run. No changes needed to `write_deployment_metrics()`
+-- extra columns pass through both the CSV and GeoPackage writer
+unchanged.
+
+`inundation_metrics/02_hydrology_regression_and_plots.Rmd`: rewrote
+the "fit models" chunk. Builds two formula families (`~Elevation` for
+every site, `~Elevation + fill_height` only for sites in a
+data-derived `sites_with_fill_height` -- `data |> group_by(Site) |>
+summarise(has_fill_height = any(!is.na(fill_height))) |>
+filter(has_fill_height) |> pull(Site)`) as two separate
+`expand.grid()` tables `rbind()`'d together, rather than one grid with
+a formula list, so a site with no `fill_height` data never gets a
+`~Elevation + fill_height` model attempted. Replaced `do.call(rbind,
+lapply(models$model, coefficients))` with
+`dplyr::bind_rows(lapply(models$model, function(m)
+as.list(coefficients(m))))`, since the two families have different
+coefficient names (`(Intercept)`/`Elevation` vs.
+`(Intercept)`/`Elevation`/`fill_height`) -- `bind_rows()` fills the
+missing `fill_height` column with `NA` for elevation-only rows instead
+of erroring on plain `rbind()`. Added a `Predictors` column
+(`"Elevation"` vs. `"Elevation + fill_height"`) to
+`display_table`/`Model_Coefficients.csv`.
+
+Two real bugs found while verifying against live data, both fixed:
+
+1. `01_calculate_metrics_and_combine.R` only ever renders the Rmd in
+   per-deployment (`single_deployment`) mode -- there's no call that
+   renders the full cross-site combine, so `Model_Coefficients.csv`
+   was stale (dated 2026-12-16, predating this entire session) until
+   rendered directly via
+   `rmarkdown::render("inundation_metrics/02_hydrology_regression_and_plots.Rmd")`
+   with no params. Not wired into the driver -- flagged in
+   `dev/workplan.md` but not treated as blocking, since regenerating
+   it by hand works.
+2. In `single_deployment` mode for any site other than `peg` (e.g.
+   `rr`), `sites_with_fill_height` comes back empty for that one-site
+   subset, so `bind_rows()` never adds a `fill_height` column at all,
+   and `select(..., Fill_Height = fill_height, ...)` crashed with
+   "Can't select columns that don't exist." This halted the very first
+   full pipeline rerun partway through report rendering. Fixed with a
+   guard right after `cbind(models, coef)`: `if (!"fill_height" %in%
+   names(models)) models$fill_height <- NA_real_`.
+
+Also hit a second Windows file lock (GDAL "already exists" on
+`peg_inundation_metrics.gpkg`, from `delete_dsn = TRUE` failing to
+remove a file QGIS had open) -- same class of issue as the earlier CSV
+lock; resolved once QGIS was closed, no code change needed.
+
+Verified: `lintr::lint()` clean on both changed files (0 hits in the
+new/changed "fit models" chunk -- pre-existing lint hits in untouched
+chunks of the Rmd were left alone per the project's
+don't-lint-untouched-code convention). Full `devtools::load_all()` +
+`testthat::test_dir()` suite green, 178 passed, no regressions (no
+`R/` functions changed this round). Live-verified against real data:
+`peg`'s 79 logger rows all got a non-NA `fill_height` (0 to 0.475 m,
+median 0); every other site's rows stayed `NA`. Regenerated
+`Model_Coefficients.csv` shows both model families for `peg` (e.g.
+`Percentile_95_Depth`, `"Plat,Edge,Ditch"`: adjusted R² 0.768 -> 0.863
+with `fill_height` added) and only the elevation-only family for
+every other site. `sites_combined.Rds` and `Model_Coefficients.csv`
+are both regenerated and modified in git, not yet committed.
+
+### Plan fill-height regression wiring; flag ESS recalibration inconsistency
+
+Drafted (plan only, not implemented) a detailed design for Phase 3's
+remaining sample+join step and Phase 4's regression extension,
+written directly into `dev/workplan.md`'s Phase 3/Phase 4 sections:
+CRS reprojection requirement (logger `Easting`/`Northing` are
+EPSG:26919, `fill_height_usgs.tif` is EPSG:6491, and `sample_dtm()`'s
+`data.frame` branch does not reproject, so an `sf` object with
+`crs = 26919` must be built first); the join point
+(`01_calculate_metrics_and_combine.R`, right after `im` is built and
+before `write_deployment_metrics()`, so one join feeds the CSV, the
+GeoPackage, and `sites_combined.Rds` at once); `sample_dtm()`'s
+caching risk (needs `overwrite = TRUE` or a dedicated cache path);
+and a coefficient-table wrinkle in `02_hydrology_regression_and_plots.
+Rmd` (`do.call(rbind, lapply(models$model, coefficients))` will break
+once elevation-only and `elevation + fill_height` models coexist with
+different coefficient names -- needs `dplyr::bind_rows()` instead).
+Flagged two explicit decision points for the user: (A) whether to use
+all six sites' current `fill_height` now even though only `peg` has
+been through the Phase 3 addendum's breach-correction, or wait for
+the rest to be digitized; (B) that Phase 4's old "RED only, this
+round" text is stale since Phase 3 already produced
+`fill_height_usgs.tif` for all six sites.
+
+Also added "Unresolved issue 4" to `dev/workplan.md`: ESS
+`2023_07_07`'s `recalibration_parameters.yml` has
+`recalibration_complete: yes` but `no_manual_exclusion: no` and no
+`do_not_recalibrate.csv` on disk -- `recalibrate()`'s guard clause
+errors on this combination (surfaced by the full
+`logger_recalibration/01_quantify_recalibration.R` rerun below).
+Needs a human decision: add a `do_not_recalibrate.csv` or set
+`no_manual_exclusion: true`.
+
+### Full recalibration workflow rerun, all sites
+
+Ran `logger_recalibration/01_quantify_recalibration.R` across all 8
+deployments, per direct instruction to just run the existing driver
+and let its own `tryCatch`/guard clauses surface problems, rather
+than pre-auditing `recalibration_parameters.yml` files by hand.
+`wes`/2022_08_15 -- previously missing its `recalibrated.csv` -- now
+has one for the first time (`no_manual_exclusion: yes`, so
+`recalibrate()`'s stricter manual-review guard didn't block it).
+`oth`/2022_07_07 ran fine with no `recalibrated.csv`, expected since
+`recalibration_complete` is still `false` there (pending manual
+review, not an inconsistency). `ess`/2023_07_07 hit the guard clause
+described above as a real parameter inconsistency (see Unresolved
+issue 4). Per-logger serial-mismatch messages (not parameter
+inconsistencies) also surfaced for several sites (`rr`, both `wes`
+deployments, `peg`/2025_10_28, `ess`) -- the same kind of mismatch
+already seen in earlier metrics runs, not new.
+
+### Export GeoPackage alongside inundation-metrics CSV
+
+`write_deployment_metrics()` (`R/write_deployment_metrics.R`) now
+writes both the existing CSV and a new
+`<site>_inundation_metrics.gpkg` (`sf::st_as_sf()` on
+`Easting`/`Northing`, `crs = 26919`, `delete_dsn = TRUE`) in the same
+`analysis/` folder, named with the site code so QGIS shows which site
+is loaded. Rows missing `Easting`/`Northing` are dropped from the
+GeoPackage (with a warning) but kept in the CSV. Errors if `im$Site`
+isn't a single, consistent value. Updated the roxygen doc and
+`tests/testthat/test-write_deployment_metrics.R` (3 `test_that()`
+blocks, 16 assertions: writes both outputs correctly with matching
+coordinates/CRS; drops no-coordinate rows from the GeoPackage only;
+errors on an inconsistent `Site`). Fixed lint hits (line length,
+hanging indent) before considering it done; full suite green after
+`devtools::load_all()` + `testthat::test_dir()`.
+
+Reran `inundation_metrics/01_calculate_metrics_and_combine.R` across
+all deployments to generate the new GeoPackages. First attempt failed
+with "Cannot open file for writing" on
+`peg/2023_08_03/analysis/inundation_metrics.csv` -- diagnosed as an
+OS-level file lock (confirmed via a direct `file(path, open = "w")`
+attempt returning `Permission denied`), not a code bug; the user
+closed whatever had it open and the rerun succeeded. 5 deployments
+produced CSV+GeoPackage (`rr`/2022_09_15, `wes`/2025_08_22,
+`wel`/2022_10_19, `peg`/2023_08_03, `peg`/2025_10_28); spot-checked
+`peg`/2023_08_03's GeoPackage (40 rows, EPSG:26919, expected
+columns). 3 deployments were skipped for pre-existing, unrelated
+recalibration-signoff reasons (`oth`/2022_07_07, `ess`/2023_07_07,
+`wes`/2022_08_15 was missing its `recalibrated.csv` at the time --
+fixed by the recalibration rerun above).
+`inundation_metrics/Data/sites_combined.Rds` was regenerated by the
+run and is modified in git but not yet committed.
+
 ### Update workplan.md / README.md for breaching + footprint clip
 
 User asked whether `dev/workplan.md` and `README.md` were up to

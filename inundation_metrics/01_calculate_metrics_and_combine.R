@@ -22,6 +22,16 @@ sites <- readr::read_tsv("inundation_metrics/Data/sites.txt",
 selected_sites <- c("rr", "oth", "wes", "wel", "peg", "ess")
 sites <- sites[match(selected_sites, sites$site), ]
 
+# Fill-height predictor (dev/workplan.md's Phase 3/4) -- scoped to
+# `peg` for now, since it's the only site that's been through the
+# breach-correction pipeline (dev/breach_roads.md) so far. The other
+# five sites' fill_height_usgs.tif is still pre-breach and would
+# silently feed known-wrong values into the regression near any
+# road/culvert crossing; expand this list site by site as ESS's
+# recalibration inconsistency clears (Unresolved issue 4) and each
+# remaining site's fill raster is assessed for missing breaches.
+sites_with_fill_height <- c("peg")
+
 # Canonical logger-type lookup, see inundation_metrics/Data/types.txt
 # and canonicalize_logger_type().
 type_synonyms <- readr::read_tsv("inundation_metrics/Data/type_synonyms.txt",
@@ -69,6 +79,31 @@ for (i in seq_len(nrow(sites))) {
 
       analysis_dir <- pathtools::get_path("analysis_dir", site = site,
                                           date_deployed = date_deployed)
+
+      im$fill_height <- NA_real_
+      if (site %in% sites_with_fill_height) {
+         im <- tryCatch({
+            fill_height_path <- pathtools::get_path(
+               "fill_height_raster", site = site, ground_source = "usgs"
+            )
+            loggers_sf <- sf::st_as_sf(im, coords = c("Easting", "Northing"),
+                                       crs = 26919, remove = FALSE)
+            sampled <- sample_dtm(
+               dtm        = fill_height_path,
+               ecp        = loggers_sf,
+               output_csv = file.path(analysis_dir,
+                                      "fill_height_samples.csv"),
+               overwrite  = TRUE
+            )
+            im$fill_height <- sampled$predicted
+            im
+         }, error = function(e) {
+            message("Skipping fill_height for ", site, " deployment ",
+                    date_deployed, ": ", conditionMessage(e))
+            im
+         })
+      }
+
       write_deployment_metrics(im, file.path(analysis_dir,
                                              "inundation_metrics.csv"))
 

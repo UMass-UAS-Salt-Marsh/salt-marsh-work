@@ -1,46 +1,46 @@
-Site Name,Site,Response,Adj_R_Squared,Intercept,Elevation,Type
-Old Town Hill,oth,Median_Time_Inundated,0.5186315945253219,5.164136308916288,-2.561435188819977,Plat
-Old Town Hill,oth,Median_Time_Inundated,0.5573503425045911,5.474272856652966,-2.8114989428711685,"Plat,Edge"
-Old Town Hill,oth,Median_Time_Inundated,0.633864214215272,303.0050936616264,-224.74786414495458,"Plat,Edge,Ditch"
-Old Town Hill,oth,Percentile_95_Depth,0.924540449715465,1.158678769884827,-0.8068851290066658,Plat
-Old Town Hill,oth,Percentile_95_Depth,0.5842302245796502,0.7225839620398471,-0.4741347362114316,"Plat,Edge"
-Old Town Hill,oth,Percentile_95_Depth,0.918735928835662,1.2296671248272497,-0.833357045060888,"Plat,Edge,Ditch"
-Old Town Hill,oth,Proportion_Time_Inundated,0.9809474857806022,0.5553978618607096,-0.374637027449708,Plat
-Old Town Hill,oth,Proportion_Time_Inundated,0.6798879316791908,0.3695187551679737,-0.233051213132086,"Plat,Edge"
-Old Town Hill,oth,Proportion_Time_Inundated,0.8580463947353355,0.7376061059555432,-0.4937902072706425,"Plat,Edge,Ditch"
-"Peggotty Beach, Scituate",peg,Median_Time_Inundated,0.0032690271606430343,134.61759409990242,-87.38735590252077,Plat
-"Peggotty Beach, Scituate",peg,Median_Time_Inundated,0.003911925802302485,130.46366242076263,-84.251920348558,"Plat,Edge"
-"Peggotty Beach, Scituate",peg,Median_Time_Inundated,-0.0065803116012468355,68.75922988971847,-40.74869859447827,"Plat,Edge,Ditch"
-"Peggotty Beach, Scituate",peg,Percentile_95_Depth,0.42218406997733104,0.8317855905421473,-0.539213424370596,Plat
-"Peggotty Beach, Scituate",peg,Percentile_95_Depth,0.4177173889150675,0.8031106432355383,-0.5175957265572417,"Plat,Edge"
-"Peggotty Beach, Scituate",peg,Percentile_95_Depth,0.6808434557238414,1.0509686300258008,-0.6923420214434592,"Plat,Edge,Ditch"
-"Peggotty Beach, Scituate",peg,Proportion_Time_Inundated,0.07558070518863658,0.5373308896004629,-0.3144307912553699,Plat
-"Peggotty Beach, Scituate",peg,Proportion_Time_Inundated,0.08371087810562694,0.5387823573941449,-0.3156893237149497,"Plat,Edge"
-"Peggotty Beach, Scituate",peg,Proportion_Time_Inundated,0.14966667047610493,0.5226693242997984,-0.30432921840190724,"Plat,Edge,Ditch"
-Red River,rr,Median_Time_Inundated,0.7992462395954573,6.510139572431784,-6.757583424579208,Plat
-Red River,rr,Median_Time_Inundated,0.7992462395954573,6.510139572431784,-6.757583424579208,"Plat,Edge"
-Red River,rr,Median_Time_Inundated,0.8597558842545339,6.546063706748915,-6.8192314222796115,"Plat,Edge,Ditch"
-Red River,rr,Percentile_95_Depth,0.900400142507437,0.4689144140807255,-0.673844949262283,Plat
-Red River,rr,Percentile_95_Depth,0.891354045089619,0.45337113584437955,-0.6410182131695223,"Plat,Edge"
-Red River,rr,Percentile_95_Depth,0.9208196783209365,0.48864292361703904,-0.7000009120745122,"Plat,Edge,Ditch"
-Red River,rr,Proportion_Time_Inundated,0.8306681788426047,0.46676202344814066,-0.6355751091236835,Plat
-Red River,rr,Proportion_Time_Inundated,0.8449544300871987,0.46124570970528406,-0.623978029095775,"Plat,Edge"
-Red River,rr,Proportion_Time_Inundated,0.8827453627985187,0.516454320739942,-0.7162997708404354,"Plat,Edge,Ditch"
-Wellfleet Bay,wel,Median_Time_Inundated,0.6452164104302176,5.0584679541214,-2.520127433327263,Plat
-Wellfleet Bay,wel,Median_Time_Inundated,0.6956613063014099,4.914872360691176,-2.41190838292777,"Plat,Edge"
-Wellfleet Bay,wel,Median_Time_Inundated,0.6956613063014099,4.914872360691176,-2.41190838292777,"Plat,Edge,Ditch"
-Wellfleet Bay,wel,Percentile_95_Depth,0.8394336493979704,1.0174596129389346,-0.622614478177232,Plat
-Wellfleet Bay,wel,Percentile_95_Depth,0.7636241094642253,0.8797429191163871,-0.5187597753942478,"Plat,Edge"
-Wellfleet Bay,wel,Percentile_95_Depth,0.7636241094642253,0.8797429191163871,-0.5187597753942478,"Plat,Edge,Ditch"
-Wellfleet Bay,wel,Proportion_Time_Inundated,0.8446790354291318,0.47267081160152696,-0.2752963860614436,Plat
-Wellfleet Bay,wel,Proportion_Time_Inundated,0.824343079981379,0.4316623350466681,-0.24439759787408932,"Plat,Edge"
-Wellfleet Bay,wel,Proportion_Time_Inundated,0.824343079981379,0.4316623350466681,-0.24439759787408932,"Plat,Edge,Ditch"
-Westport,wes,Median_Time_Inundated,-0.01201195388038534,-34.473892382283665,125.06380232618059,Plat
-Westport,wes,Median_Time_Inundated,-0.01348504344485213,-8.388180830479993,65.32578442552965,"Plat,Edge"
-Westport,wes,Median_Time_Inundated,-0.013299768322590833,-1.6730420491287024,51.21872667578502,"Plat,Edge,Ditch"
-Westport,wes,Percentile_95_Depth,0.8048368027901048,0.6527769756602788,-1.0168104796413233,Plat
-Westport,wes,Percentile_95_Depth,0.8095108522070145,0.6099377921039477,-0.9187058943377872,"Plat,Edge"
-Westport,wes,Percentile_95_Depth,0.8520347539023047,0.5841700310010869,-0.8645733878035691,"Plat,Edge,Ditch"
-Westport,wes,Proportion_Time_Inundated,0.19409672664904798,0.5799081220702071,-0.8136623984477203,Plat
-Westport,wes,Proportion_Time_Inundated,0.24437672515050746,0.5666622445911564,-0.7833284562670766,"Plat,Edge"
-Westport,wes,Proportion_Time_Inundated,0.3147267124871779,0.5443824653750594,-0.7365234471247649,"Plat,Edge,Ditch"
+Site Name,Site,Response,Predictors,Adj_R_Squared,Intercept,Elevation,Fill_Height,Type
+"Peggotty Beach, Scituate",peg,Median_Time_Inundated,Elevation,0.10545782486040922,3.4306520640471394,-1.48153326960747,NA,Plat
+"Peggotty Beach, Scituate",peg,Median_Time_Inundated,Elevation + fill_height,0.1189710339002421,3.1547411692415492,-1.3011534508945168,16.321139690479527,Plat
+"Peggotty Beach, Scituate",peg,Median_Time_Inundated,Elevation,0.12434104758324283,3.5785964235934338,-1.5930065833822906,NA,"Plat,Edge"
+"Peggotty Beach, Scituate",peg,Median_Time_Inundated,Elevation + fill_height,0.13576927536362549,3.3136493279707184,-1.4200528510402852,15.86331668346203,"Plat,Edge"
+"Peggotty Beach, Scituate",peg,Median_Time_Inundated,Elevation,0.3732788209909993,4.7944870662869095,-2.4622279809181156,NA,"Plat,Edge,Ditch"
+"Peggotty Beach, Scituate",peg,Median_Time_Inundated,Elevation + fill_height,0.4334141745436859,3.430441455984087,-1.4922449499294572,4.9674539676062235,"Plat,Edge,Ditch"
+"Peggotty Beach, Scituate",peg,Percentile_95_Depth,Elevation,0.5965454232217018,0.7268000067343593,-0.4750831403162875,NA,Plat
+"Peggotty Beach, Scituate",peg,Percentile_95_Depth,Elevation + fill_height,0.6049126336987236,0.6980720599202217,-0.4563019253085193,1.6993632429940067,Plat
+"Peggotty Beach, Scituate",peg,Percentile_95_Depth,Elevation,0.5929663342060272,0.7145350720193248,-0.4658691140894014,NA,"Plat,Edge"
+"Peggotty Beach, Scituate",peg,Percentile_95_Depth,Elevation + fill_height,0.6019088398044117,0.6855365887549187,-0.44693931264716136,1.7362414269239723,"Plat,Edge"
+"Peggotty Beach, Scituate",peg,Percentile_95_Depth,Elevation,0.7681274043838082,1.003251439499508,-0.6722679756487449,NA,"Plat,Edge,Ditch"
+"Peggotty Beach, Scituate",peg,Percentile_95_Depth,Elevation + fill_height,0.8627162556557526,0.6919973827900221,-0.4509328890107274,1.1334959676251724,"Plat,Edge,Ditch"
+"Peggotty Beach, Scituate",peg,Proportion_Time_Inundated,Elevation,0.06321115786461773,0.34064308211249633,-0.18578519447092287,NA,Plat
+"Peggotty Beach, Scituate",peg,Proportion_Time_Inundated,Elevation + fill_height,0.05050343338617225,0.3286665065402244,-0.177955374876265,0.7084582979819122,Plat
+"Peggotty Beach, Scituate",peg,Proportion_Time_Inundated,Elevation,0.07242686152210187,0.3490231078732754,-0.19264725249074627,NA,"Plat,Edge"
+"Peggotty Beach, Scituate",peg,Proportion_Time_Inundated,Elevation + fill_height,0.060304141257105814,0.33714730540030097,-0.18489489590261374,0.7110461620885298,"Plat,Edge"
+"Peggotty Beach, Scituate",peg,Proportion_Time_Inundated,Elevation,0.20605451579604628,0.42737554282652584,-0.2486601952826487,NA,"Plat,Edge,Ditch"
+"Peggotty Beach, Scituate",peg,Proportion_Time_Inundated,Elevation + fill_height,0.2094596775481985,0.3414134157843167,-0.1875318840965417,0.31304884955048823,"Plat,Edge,Ditch"
+Red River,rr,Median_Time_Inundated,Elevation,0.7883418535126202,6.603910469541914,-6.999766990889201,NA,Plat
+Red River,rr,Median_Time_Inundated,Elevation,0.7883418535126202,6.603910469541914,-6.999766990889201,NA,"Plat,Edge"
+Red River,rr,Median_Time_Inundated,Elevation,0.8513498708596401,6.701628467178914,-7.16926249655087,NA,"Plat,Edge,Ditch"
+Red River,rr,Percentile_95_Depth,Elevation,0.8466730722031872,0.4697570774230158,-0.682046839502726,NA,Plat
+Red River,rr,Percentile_95_Depth,Elevation,0.8380210838592038,0.45069031399254705,-0.6421797468319281,NA,"Plat,Edge"
+Red River,rr,Percentile_95_Depth,Elevation,0.8801986389588772,0.4950461090896165,-0.7170656732366707,NA,"Plat,Edge,Ditch"
+Red River,rr,Proportion_Time_Inundated,Elevation,0.7744734604894041,0.46601158415817734,-0.6408905793861827,NA,Plat
+Red River,rr,Proportion_Time_Inundated,Elevation,0.7930928920414136,0.4582350151651977,-0.6246724683706611,NA,"Plat,Edge"
+Red River,rr,Proportion_Time_Inundated,Elevation,0.8420569586804503,0.5225101700634822,-0.7331882667873679,NA,"Plat,Edge,Ditch"
+Wellfleet Bay,wel,Median_Time_Inundated,Elevation,0.6196483839586915,4.995245187932473,-2.4814777283143443,NA,Plat
+Wellfleet Bay,wel,Median_Time_Inundated,Elevation,0.6744775441083865,4.858798905561294,-2.3785218041693286,NA,"Plat,Edge"
+Wellfleet Bay,wel,Median_Time_Inundated,Elevation,0.6744775441083865,4.858798905561294,-2.3785218041693286,NA,"Plat,Edge,Ditch"
+Wellfleet Bay,wel,Percentile_95_Depth,Elevation,0.856321479819477,1.0274254843677142,-0.6309417156094803,NA,Plat
+Wellfleet Bay,wel,Percentile_95_Depth,Elevation,0.7745177355324878,0.8841306193688201,-0.5227458124448705,NA,"Plat,Edge"
+Wellfleet Bay,wel,Percentile_95_Depth,Elevation,0.7745177355324878,0.8841306193688201,-0.5227458124448705,NA,"Plat,Edge,Ditch"
+Wellfleet Bay,wel,Proportion_Time_Inundated,Elevation,0.8627574530124926,0.4773199284166474,-0.2791478631677508,NA,Plat
+Wellfleet Bay,wel,Proportion_Time_Inundated,Elevation,0.8370081281423978,0.43392583289545766,-0.2464088138319201,NA,"Plat,Edge"
+Wellfleet Bay,wel,Proportion_Time_Inundated,Elevation,0.8370081281423978,0.43392583289545766,-0.2464088138319201,NA,"Plat,Edge,Ditch"
+Westport,wes,Median_Time_Inundated,Elevation,-0.012063409305007822,108.37999388834224,-188.92983196256583,NA,Plat
+Westport,wes,Median_Time_Inundated,Elevation,-0.011547393104107018,89.364443119285,-145.6440471090934,NA,"Plat,Edge"
+Westport,wes,Median_Time_Inundated,Elevation,-0.013532525888203084,55.354958301236245,-72.976697012613,NA,"Plat,Edge,Ditch"
+Westport,wes,Percentile_95_Depth,Elevation,0.6888558902648214,0.6428514618152371,-1.0147758858647729,NA,Plat
+Westport,wes,Percentile_95_Depth,Elevation,0.7310320452136807,0.5902252013528422,-0.8949831624014053,NA,"Plat,Edge"
+Westport,wes,Percentile_95_Depth,Elevation,0.8232550332428108,0.5938301270444424,-0.9026857312202154,NA,"Plat,Edge,Ditch"
+Westport,wes,Proportion_Time_Inundated,Elevation,0.16981784292085234,0.6510363860485743,-0.9872568753047058,NA,Plat
+Westport,wes,Proportion_Time_Inundated,Elevation,0.223283712821422,0.6086161646207794,-0.8906967206508978,NA,"Plat,Edge"
+Westport,wes,Proportion_Time_Inundated,Elevation,0.30629863626319,0.5869736696818879,-0.8444536574260441,NA,"Plat,Edge,Ditch"

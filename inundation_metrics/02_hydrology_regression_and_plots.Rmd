@@ -97,44 +97,85 @@ responses <- c("Proportion_Time_Inundated",
                "Median_Time_Inundated",
                "Percentile_95_Depth")
 
-formulas <- paste(responses, "~Elevation") |> lapply(FUN = formula)
-
 types <- c("Plat", "Plat,Edge", "Plat,Edge,Ditch")
 
-# Set up model table
-models <- expand.grid(site = sites$Site, formula = formulas, type = types) |> 
-  as.data.frame()
+# Elevation-only model family -- every site.
+formulas_elevation <- paste(responses, "~Elevation") |> lapply(FUN = formula)
+models_elevation <- expand.grid(site = sites$Site,
+                                formula = formulas_elevation,
+                                type = types) |>
+   as.data.frame()
+models_elevation$predictors <- "Elevation"
+
+# Elevation + fill_height model family -- only sites where
+# fill_height has actually been sampled (dev/workplan.md's Phase 3/4
+# -- scoped to peg for now, pending ESS's recalibration fix and a
+# missing-breach assessment for the other sites; see dev/workplan.md's
+# "Unresolved issues").
+sites_with_fill_height <- data |>
+   group_by(Site) |>
+   summarise(has_fill_height = any(!is.na(fill_height)), .groups = "drop") |>
+   filter(has_fill_height) |>
+   pull(Site)
+
+formulas_fill_height <- paste(responses, "~Elevation + fill_height") |>
+   lapply(FUN = formula)
+
+if (length(sites_with_fill_height) > 0) {
+   models_fill_height <- expand.grid(site = sites_with_fill_height,
+                                     formula = formulas_fill_height,
+                                     type = types) |>
+      as.data.frame()
+   models_fill_height$predictors <- "Elevation + fill_height"
+   models <- rbind(models_elevation, models_fill_height)
+} else {
+   models <- models_elevation
+}
+
 models$response <- as.character(models$formula) |>
-  gsub("[[:blank:]]+~.*$", "", x = _ )
+   gsub("[[:blank:]]+~.*$", "", x = _)
 
 models$type <- as.character(models$type)
 
 # Add fitted linear models to table
-for(i in seq_len(nrow(models))) {
-  current_types <- strsplit(models$type[i], ",")[[1]]
-  site_data <- data |> 
-    filter(Site == models$site[i], Type %in%  current_types)
-  models$model[[i]] <- lm(models$formula[[i]], data = site_data)
+for (i in seq_len(nrow(models))) {
+   current_types <- strsplit(models$type[i], ",")[[1]]
+   site_data <- data |>
+      filter(Site == models$site[i], Type %in% current_types)
+   models$model[[i]] <- lm(models$formula[[i]], data = site_data)
 }
 
-# Add coefficents to table
-coef <- do.call(rbind, lapply(models$model, coefficients))
+# Add coefficients to table. bind_rows() (not do.call(rbind, ...))
+# since the two model families have different coefficient names
+# ((Intercept)/Elevation vs (Intercept)/Elevation/fill_height) --
+# bind_rows() fills the missing fill_height column with NA for the
+# elevation-only rows rather than erroring.
+coef <- dplyr::bind_rows(lapply(models$model,
+                                function(m) as.list(coefficients(m))))
 models <- cbind(models, coef)
 
+# Guard against single_deployment mode scoping this render down to a
+# site (or site/date combination) with no fill_height model at all --
+# bind_rows() above only adds the fill_height column when at least
+# one fitted model has that coefficient.
+if (!"fill_height" %in% names(models)) {
+   models$fill_height <- NA_real_
+}
+
 # Add adjusted R squared
-models$Adj_R_Squared <- sapply(models$model, 
-                               FUN = function(x) summary(x)$adj.r.squared) 
+models$Adj_R_Squared <- sapply(models$model,
+                               FUN = function(x) summary(x)$adj.r.squared)
 
 # Add longer site name
 models <- left_join(models, sites |> rename(site = "Site"), by = "site")
 
 
-display_table <- models |> 
-  select(`Site Name` = site_name, Site = "site", 
-         Response = response, Adj_R_Squared, 
-         Intercept = "(Intercept)", Elevation, Type = type) |>
-  arrange(Site, Response, Type)
-  
+display_table <- models |>
+   select(`Site Name` = site_name, Site = "site",
+          Response = response, Predictors = predictors, Adj_R_Squared,
+          Intercept = "(Intercept)", Elevation, Fill_Height = fill_height,
+          Type = type) |>
+   arrange(Site, Response, Type)
 
 
 

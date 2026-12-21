@@ -245,6 +245,14 @@ not blocking on it now.
    breaches file lets the driver proceed unbreached so the resulting
    fill-height raster shows implausible pooling behind undammed
    roads, which is the signal for "this site needs a breach line."
+   A site that's been reviewed and genuinely has no crossings to
+   breach is marked by creating `<site>_breaches.gpkg` as a valid but
+   **empty** (zero-feature) GeoPackage instead of leaving it absent --
+   `read_road_breaches()` distinguishes the two: missing file ->
+   warning ("not yet assessed"); empty file -> message, not a warning
+   ("assessed, no breach needed"). Both return `NULL`. See
+   `dev/workplan.md`'s breach-assessment status table for which sites
+   are in which state.
 2. ~~Diagnostic raster~~ — **not needed.** The existing
    `fill_sinks()` fill-height output already serves as the
    before/after visual check; no separate output from
@@ -316,10 +324,12 @@ Both fixes are covered by new tests in
 `read_road_breaches()` resolves `peg_breaches.gpkg` to two correct
 segments.
 
-Not yet done: no breach lines have been run through the full live
-pipeline (`breach_roads()` + `fill_sinks()` + footprint clip) yet --
-next step is an actual `inundation_metrics/03_sink_fill.R` run for
-`peg`.
+Run live for `peg` (the full pipeline: `breach_roads()` +
+`fill_sinks()` + footprint clip) -- see `dev/worklog.md`, 2026-12-21,
+for the before/after numbers. `peg` is also wired into the fill-height
+regression (Phase 4); the other five sites aren't yet -- see
+`dev/workplan.md`'s breach-assessment status table and Phase 4 for
+current scope.
 
 ## Revision history
 
