@@ -1,7 +1,6 @@
 ---
 title: "Water Logger Secondary Calibration"
 output: html_document
-date: "2025-09-12"
 params:
    site: "wel"
    date_deployed: "2022_10_19"
@@ -105,7 +104,7 @@ spatial |>
 # Number of common high tides: `r length(common_high_tides)`  
 ```
    
-## `r site_name`  
+## `r site_name`: `r date_deployed`  
 
 
 Min,Mean, Max number of high tides with sufficient depth:

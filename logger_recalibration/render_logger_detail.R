@@ -6,9 +6,10 @@ pathtools::set_path_scheme("inundation_metrics/paths.yml")
 # drill-down report. Unlike 01/02 (always run for every migrated
 # site/deployment), this is requested ad hoc for a specific logger
 # flagged by recalibration_report.Rmd.
-site <- "peg"
-date_deployed <- "2023_08_03"
-serial <- "21666923"
+site <- "wes"
+date_deployed <- "2025_10_21"
+serial <- "21071951"
+
 
 analysis_dir <- pathtools::get_path("analysis_dir", site = site,
                                     date_deployed = date_deployed)
