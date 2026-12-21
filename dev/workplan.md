@@ -190,7 +190,7 @@ it unbreached with a warning, and it stays out of
 | ---- | ------ | ----- |
 | peg  | breached | `peg_breaches.gpkg`, 2 digitized crossings; run live 2026-12-21 (see `dev/worklog.md`) -- only site currently in `sites_with_fill_height` |
 | ess  | no breach needed | reviewed 2026-12-21; `ess_breaches.gpkg` created empty to record it |
-| rr   | not assessed | |
+| rr   | breached | `rr_breaches.gpkg`, 1 digitized crossing; run live 2026-12-22 (see `dev/worklog.md`) -- not yet added to `sites_with_fill_height` |
 | oth  | not assessed | |
 | wes  | not assessed | |
 | wel  | not assessed | |

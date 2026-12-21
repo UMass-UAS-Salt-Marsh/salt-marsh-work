@@ -219,7 +219,8 @@ folder per deployment.
   `"csf"`, or `"usgs_plus_floor"`), optionally breaches road/culvert
   crossings digitized in `{site}_breaches.gpkg`
   (`read_road_breaches()` + `breach_roads()`), sink-fills the result
-  (`fill_sinks()`, via `whitebox::wbt_fill_depressions()`), and
+  (`fill_sinks()`, via `whitebox::wbt_fill_depressions_wang_and_liu()`),
+  and
   clips both the filled DTM and the fill-height raster to the site's
   footprint (`crop_to_footprint()`), overwriting
   `filled_ground_raster`/`fill_height_raster` in place as the final

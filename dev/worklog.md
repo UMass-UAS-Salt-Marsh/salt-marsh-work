@@ -18,6 +18,73 @@ reading it in full.
 
 ## 2026-12-21 — branch five-site-hydrology
 
+### Fix FillDepressions ponding bug in fill_sinks(); regenerate rr and peg sink-fill
+
+User noticed RR's fill_height raster looked wrong -- almost the
+entire marsh read as flooded, with a huge uniform ~2.6 m plateau
+extending right to the edge of the ground raster. Diagnosed by
+plotting raw ground elevation (smooth natural gradient, no visible
+dam/ridge) against fill height (a massive uniform plateau), which
+pointed away from a missing road breach and toward something wrong
+with the fill algorithm itself. A synthetic single-cell-pit test of
+`whitebox::wbt_fill_depressions()` (plain `FillDepressions`)
+unexpectedly failed to fill even that trivial case, which, combined
+with the user finding external reports of a known WhiteboxTools
+`FillDepressions` bug, pointed at the tool itself rather than our
+code or data. Confirmed via `whitebox::wbt_fill_depressions_wang_and_liu()`
+(a separate, dedicated implementation of the same cited Wang & Liu
+2006 algorithm) on RR's real ground raster: cells with `fill_height
+> 0.02 m` dropped from 51.7% to 17.9% of the raster, and the uniform
+~2.6 m plateau disappeared entirely, with max fill height dropping
+from ~7.0 m to ~6.8 m but now concentrated in localized spots rather
+than one giant artifact.
+
+Changed `R/fill_sinks.R` to call
+`whitebox::wbt_fill_depressions_wang_and_liu()` instead of
+`whitebox::wbt_fill_depressions()` -- same call shape, so the change
+is small. Dropped the `max_depth` parameter entirely, since
+`FillDepressionsWangAndLiu`'s R wrapper doesn't expose it and no
+caller passed a non-default value. Updated the roxygen doc to explain
+why the dedicated tool is used instead of the plainly-named one
+(documented here as the known-bug citation). Updated `README.md`'s
+one reference to the old function name. Lint clean on the changed
+file; no existing test file for `fill_sinks()` to update (never had
+one -- it's whitebox-integration-only).
+
+Regenerated sink-fill output for both sites so far assessed:
+- **RR**: first run (unbreached, since no `rr_breaches.gpkg` existed
+  yet) dropped max fill height from 7.04 m to 1.10 m and
+  cells-with-fill from the majority of the raster down to 9.1% (on
+  the final footprint-clipped output). The user then digitized
+  `rr_breaches.gpkg` (1 crossing) and closed QGIS; rerunning with
+  that breach applied dropped max fill height further to 0.29 m and
+  cells-with-fill to 5.1% -- now dominated by plausible marsh
+  microtopography rather than any artifact. `dev/workplan.md`'s
+  breach-assessment table updated: rr is now "breached" (not yet
+  added to `sites_with_fill_height`, since the user hasn't asked for
+  that yet).
+- **PEG**: re-ran for consistency even though it was already
+  breached -- max fill height came out at 0.888 m, essentially
+  unchanged from the pre-fix value of 0.89 m, confirming PEG's
+  already-breached DTM wasn't meaningfully affected by this bug (the
+  bug's giant-plateau failure mode needs a large un-pour-pointed low
+  area to trigger, which breaching had already prevented).
+
+Ran `inundation_metrics/01_calculate_metrics_and_combine.R`
+afterward (full six-site driver) to refresh PEG's fill_height
+sampling/CSV/GeoPackage/`sites_combined.Rds` and re-render its
+`hydrology_report.html` with the corrected raster -- confirmed via
+`sites_combined.Rds` that all 79 PEG rows still have non-NA
+`fill_height` (max 0.475, unchanged) and RR rows correctly still show
+0 non-NA (rr isn't in `sites_with_fill_height` yet). This run hit
+the same NAS file-lock pattern as earlier sessions twice in a row
+(`rr_inundation_metrics.gpkg` open, presumably in the RR QGIS
+project while the user was reviewing it) before finally succeeding
+cleanly once QGIS was closed -- not a bug, just a repeat of the
+known external-lock issue.
+
+Nothing committed yet.
+
 ### Update README with current recalibration/regression methods and new-site how-to checklists
 
 Updated `README.md` to catch up with code that had drifted out of

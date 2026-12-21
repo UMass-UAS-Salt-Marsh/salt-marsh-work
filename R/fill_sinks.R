@@ -1,10 +1,10 @@
 #' Sink-fill a raster and compute a fill-height raster
 #'
 #' Fills topographic depressions ("sinks" or "pits") in `input` using
-#' WhiteboxTools' `FillDepressions` algorithm (Wang & Liu, 2006), via
-#' the `whitebox` R package, and computes a second raster recording
-#' how much each cell was raised: `filled - original`, clamped to
-#' `>= 0` to absorb floating-point noise.
+#' WhiteboxTools' `FillDepressionsWangAndLiu` algorithm (Wang & Liu,
+#' 2006), via the `whitebox` R package, and computes a second raster
+#' recording how much each cell was raised: `filled - original`,
+#' clamped to `>= 0` to absorb floating-point noise.
 #'
 #' @details
 #' WhiteboxTools operates on files on disk, not in-memory objects.
@@ -15,26 +15,32 @@
 #' `install.packages("whitebox")` followed by a one-time
 #' `whitebox::install_whitebox()` to fetch the binary.
 #'
-#' This function makes no assumption about how `input` was produced.
-#' In particular, road/culvert breaching -- burning flow lines under
-#' roads so they don't act as dams -- is anticipated future work as a
-#' preprocessing step upstream of this function, not implemented here.
+#' This function makes no assumption about how `input` was produced
+#' -- road/culvert breaching (burning flow lines under roads so they
+#' don't act as dams) is a separate preprocessing step upstream of
+#' this function; see [breach_roads()].
+#'
+#' Uses `FillDepressionsWangAndLiu`, not WhiteboxTools' plainly-named
+#' `FillDepressions`: the latter has a known bug where a large,
+#' gently-sloping low area can pond up to a single, much-too-high
+#' plateau level instead of draining normally (observed on real data
+#' for this project -- see `dev/worklog.md`, 2026-12-21). Both tools
+#' are nominally implementations of the same Wang & Liu (2006)
+#' algorithm; only the dedicated one reliably behaves like it.
 #'
 #' @param input Either a `terra::SpatRaster` (single-band) or a path
 #'    to one.
 #' @param output Path for the sink-filled output GeoTIFF.
 #' @param fill_height_output Path for the fill-height output GeoTIFF
 #'    (`filled - original`, clamped to `>= 0`).
-#' @param fix_flats Passed to [whitebox::wbt_fill_depressions()]: add
-#'    a small gradient across flat areas so downstream flow-direction
+#' @param fix_flats Passed to
+#'    [whitebox::wbt_fill_depressions_wang_and_liu()]: add a small
+#'    gradient across flat areas so downstream flow-direction
 #'    calculations don't stall on them. Default `TRUE`.
-#' @param flat_increment Passed to [whitebox::wbt_fill_depressions()]:
-#'    elevation increment applied to flats when `fix_flats = TRUE`.
-#'    Default `NULL` (WhiteboxTools picks one automatically).
-#' @param max_depth Passed to [whitebox::wbt_fill_depressions()]:
-#'    maximum depression depth to fill, in the input raster's
-#'    z-units. Default `NULL` (no limit -- all depressions are
-#'    filled).
+#' @param flat_increment Passed to
+#'    [whitebox::wbt_fill_depressions_wang_and_liu()]: elevation
+#'    increment applied to flats when `fix_flats = TRUE`. Default
+#'    `NULL` (WhiteboxTools picks one automatically).
 #' @param overwrite If `FALSE` (default) and both `output` and
 #'    `fill_height_output` already exist, skip recomputing them.
 #' @param verbose Print progress messages. Default `TRUE`.
@@ -59,7 +65,6 @@ fill_sinks <- function(
       fill_height_output,
       fix_flats      = TRUE,
       flat_increment = NULL,
-      max_depth      = NULL,
       overwrite      = FALSE,
       verbose        = TRUE) {
 
@@ -106,24 +111,23 @@ fill_sinks <- function(
 
    if (verbose) message("fill_sinks(): filling depressions in ", input_path)
 
-   # wbt_fill_depressions() doesn't return a numeric exit code -- with
-   # verbose_mode = FALSE it returns a one-line character summary
-   # (e.g. "FillDepressions - Elapsed Time: ..."), or "... [did not
-   # run]" if WhiteboxTools failed to launch. Either way, the
-   # reliable success signal is whether `output` was actually
-   # written.
-   result <- whitebox::wbt_fill_depressions(
+   # wbt_fill_depressions_wang_and_liu() doesn't return a numeric exit
+   # code -- with verbose_mode = FALSE it returns a one-line character
+   # summary (e.g. "fill_depressions_wang_and_liu - Elapsed Time:
+   # ..."), or "... [did not run]" if WhiteboxTools failed to launch.
+   # Either way, the reliable success signal is whether `output` was
+   # actually written.
+   result <- whitebox::wbt_fill_depressions_wang_and_liu(
       dem            = input_path,
       output         = output,
       fix_flats      = fix_flats,
       flat_increment = flat_increment,
-      max_depth      = max_depth,
       verbose_mode   = FALSE
    )
 
    if (!file.exists(output)) {
-      stop("whitebox::wbt_fill_depressions() failed for input: ",
-           input_path, "\n", paste(result, collapse = "\n"))
+      stop("whitebox::wbt_fill_depressions_wang_and_liu() failed for ",
+           "input: ", input_path, "\n", paste(result, collapse = "\n"))
    }
 
    filled      <- terra::rast(output)
