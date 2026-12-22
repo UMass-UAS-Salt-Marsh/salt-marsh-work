@@ -88,7 +88,8 @@ and 2026-12-21, for the review/rollout history.
 - **Fill-height / ground-raster readiness**: all six sites now have a
   `fill_height_usgs.tif` (Phase 3), but the fill-height predictor is
   only actually *used* in the regression for sites that have been
-  reviewed for road/culvert breaching -- currently just `peg`. See
+  reviewed for road/culvert breaching -- `peg`, `rr`, `ess`, `wes`,
+  and `wel` as of 2026-12-21; `oth` still isn't assessed. See
   "Breach assessment status" below.
 - **Logger recalibration**: effectively done -- see the table above.
 
@@ -118,9 +119,10 @@ below.
   per-site pipeline (resolve -> breach -> fill -> clip) for all six
   sites; fill height is sampled at each logger location (CRS-aware:
   loggers are EPSG:26919, the raster is EPSG:6491) and joined onto
-  `sites_combined.Rds`, scoped to `sites_with_fill_height` (currently
-  just `peg` -- see "Breach assessment status" below for why, and for
-  how that list grows). Breaching/clipping design, decision history,
+  `sites_combined.Rds`, scoped to `sites_with_fill_height` (`peg`,
+  `rr`, `ess`, `wes`, `wel` as of 2026-12-21 -- see "Breach assessment
+  status" below for why, and for how that list grows).
+  Breaching/clipping design, decision history,
   and the "empty GeoPackage = reviewed, no breach needed" convention
   are in `dev/breach_roads.md`. See `dev/worklog.md`, 2026-12-18
   through 2026-12-21.
@@ -188,12 +190,12 @@ it unbreached with a warning, and it stays out of
 
 | site | status | notes |
 | ---- | ------ | ----- |
-| peg  | breached | `peg_breaches.gpkg`, 2 digitized crossings; run live 2026-12-21 (see `dev/worklog.md`) -- only site currently in `sites_with_fill_height` |
-| ess  | no breach needed | reviewed 2026-12-21; `ess_breaches.gpkg` created empty to record it |
-| rr   | breached | `rr_breaches.gpkg`, 1 digitized crossing; run live 2026-12-22 (see `dev/worklog.md`) -- not yet added to `sites_with_fill_height` |
+| peg  | breached | `peg_breaches.gpkg`, 2 digitized crossings; run live 2026-12-21 (see `dev/worklog.md`) -- in `sites_with_fill_height` |
+| ess  | no breach needed | reviewed 2026-12-21; `ess_breaches.gpkg` created empty to record it -- in `sites_with_fill_height` |
+| rr   | breached | `rr_breaches.gpkg`, 1 digitized crossing; run live 2026-12-22 (see `dev/worklog.md`) -- in `sites_with_fill_height` |
+| wes  | no breach needed | reviewed 2026-12-21; `wes_breaches.gpkg` created empty to record it -- in `sites_with_fill_height` |
+| wel  | no breach needed | reviewed 2026-12-21; `wel_breaches.gpkg` created empty to record it -- in `sites_with_fill_height` |
 | oth  | not assessed | |
-| wes  | not assessed | |
-| wel  | not assessed | |
 
 To bring a site into the regression once it's assessed: add it to
 `sites_with_fill_height` in

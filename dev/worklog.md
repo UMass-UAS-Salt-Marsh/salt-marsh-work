@@ -18,6 +18,79 @@ reading it in full.
 
 ## 2026-12-21 — branch five-site-hydrology
 
+### Breach assessment wrap-up (rr, ess, wes, wel), sink-fill bugfix reruns, and full regression rerun
+
+Built QGIS hydrology review projects for `wel`, `wes`, and `ess`
+(per `dev/make_qgis_project.md`, cloned from `rr_hydrology.qgz`),
+skipping `oth` since its one deployment (`2022_07_07`) hasn't been
+through `01_calculate_metrics_and_combine.R` yet (recalibration not
+marked complete). `wes_hydrology.qgz` loads both of its deployments
+(`2022_08_15` and `2025_08_22`) side by side, via duplicated
+layer-tree/legend/maplayer XML blocks with fresh UUIDs and
+disambiguated display names. Essex Bay's `to_file` tree uses
+`Orthos & DEMs` (with an ampersand, unlike other sites'
+`Orthos and DEMs`), which needed `&amp;`-escaping in the `.qgs` XML.
+
+Created `wes_breaches.gpkg` as a valid, empty (zero-feature)
+GeoPackage (matching `ess_breaches.gpkg`'s precedent: layer
+`wes_breaches`, EPSG:6491, `geom` column, integer `id` field) to
+record "reviewed, no breach needed" for Westport, since a missing
+file and an empty file mean different things to
+`read_road_breaches()` (missing -> not yet assessed; empty ->
+assessed, none needed). `wel_breaches.gpkg` was already present,
+empty, from earlier review.
+
+`03_sink_fill.R`'s output rasters for `wes`, `wel`, `ess`, `rr`, and
+`peg` all predated commit `86248f2` (switch to
+`FillDepressionsWangAndLiu`, 2026-12-21 16:52:04), so all five were
+rerun (scoped `sites <-` + forced `unlink()` of old outputs +
+`overwrite = TRUE`, reverted after each run -- not a permanent change
+to `03_sink_fill.R`). One transient WhiteboxTools write failure on
+the first `wes` attempt cleared on an immediate retry with no code
+change; not investigated further as it didn't recur for any other
+site.
+
+With the user confirming breach assessment done for `peg`, `wel`,
+`wes`, `rr`, and `ess`, added all five to `sites_with_fill_height` in
+`01_calculate_metrics_and_combine.R` (was `c("peg")` only; `oth`
+stays out, not yet assessed). Ran the full, unscoped
+`01_calculate_metrics_and_combine.R` (all 6 sites) to refresh
+`sites_combined.Rds`, every deployment's `inundation_metrics.csv` /
+`{site}_inundation_metrics.gpkg` / `hydrology_report.html`. The first
+two attempts failed partway through on `wel_inundation_metrics.gpkg`
+with a GDAL "already exists" / OS-level "Device or resource busy"
+error -- diagnosed as a genuine external file lock (most likely QGIS
+with `wel_hydrology.qgz` open against that GeoPackage), not the
+earlier transient issue; the run completed cleanly once the file was
+closed.
+
+Rendered `02_hydrology_regression_and_plots.Rmd` directly (no
+params, so `single_deployment` is `FALSE` and the cross-site
+`Model_Coefficients.csv` write actually runs -- the automated
+per-deployment driver never triggers this path) to regenerate the
+full cross-site regression report and `Model_Coefficients.csv`
+reflecting the expanded `sites_with_fill_height`. Needed
+`RSTUDIO_PANDOC` set to RStudio's bundled pandoc
+(`C:/Program Files/RStudio/resources/app/bin/quarto/bin/tools`)
+since pandoc isn't installed system-wide.
+
+Updated `dev/workplan.md`'s "Breach assessment status" table (`wes`
+and `wel` now "no breach needed"; corrected the `peg`/`rr` notes that
+said "only site currently in..."/"not yet added to
+`sites_with_fill_height`", since all five are now in it) and the two
+other stale "currently just peg" references (the "Context /
+decisions" bullet and the Phase 3 bullet). Updated the stale comment
+in `02_hydrology_regression_and_plots.Rmd` above
+`sites_with_fill_height` (previously said "scoped to peg for now,
+pending ESS's recalibration fix..." -- both conditions are resolved;
+reworded to point at the workplan's status table since the Rmd's
+own list is derived from `data`, not hardcoded).
+
+Committed `01_calculate_metrics_and_combine.R` (the
+`sites_with_fill_height` expansion), `sites_combined.Rds`, and
+`Model_Coefficients.csv` together, since all three reflect the same
+run across the same five newly-assessed sites.
+
 ### Document the QGIS-project cloning process (peg -> rr)
 
 Added `dev/make_qgis_project.md`, a runbook for building a new

@@ -108,10 +108,10 @@ models_elevation <- expand.grid(site = sites$Site,
 models_elevation$predictors <- "Elevation"
 
 # Elevation + fill_height model family -- only sites where
-# fill_height has actually been sampled (dev/workplan.md's Phase 3/4
-# -- scoped to peg for now, pending ESS's recalibration fix and a
-# missing-breach assessment for the other sites; see dev/workplan.md's
-# "Unresolved issues").
+# fill_height has actually been sampled (dev/workplan.md's Phase 3/4).
+# Scope is driven straight from `data`, not a hardcoded list here --
+# see dev/workplan.md's "Breach assessment status" for which sites
+# are currently included and why.
 sites_with_fill_height <- data |>
    group_by(Site) |>
    summarise(has_fill_height = any(!is.na(fill_height)), .groups = "drop") |>
