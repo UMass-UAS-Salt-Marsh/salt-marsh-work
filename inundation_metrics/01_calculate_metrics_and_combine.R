@@ -23,14 +23,12 @@ selected_sites <- c("rr", "oth", "wes", "wel", "peg", "ess")
 sites <- sites[match(selected_sites, sites$site), ]
 
 # Fill-height predictor (dev/workplan.md's Phase 3/4) -- scoped to
-# `peg` for now, since it's the only site that's been through the
-# breach-correction pipeline (dev/breach_roads.md) so far. The other
-# five sites' fill_height_usgs.tif is still pre-breach and would
-# silently feed known-wrong values into the regression near any
-# road/culvert crossing; expand this list site by site as ESS's
-# recalibration inconsistency clears (Unresolved issue 4) and each
-# remaining site's fill raster is assessed for missing breaches.
-sites_with_fill_height <- c("peg")
+# sites that have completed breach assessment (dev/breach_roads.md;
+# status tracked in dev/workplan.md's "Breach assessment status"):
+# `peg` and `rr` have digitized breach lines, `ess`, `wes`, and `wel`
+# have been reviewed and confirmed to need none. `oth` isn't assessed
+# yet and stays out of this list until it is.
+sites_with_fill_height <- c("peg", "rr", "ess", "wes", "wel")
 
 # Canonical logger-type lookup, see inundation_metrics/Data/types.txt
 # and canonicalize_logger_type().
