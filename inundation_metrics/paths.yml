@@ -111,6 +111,14 @@ paths:
     template: "{@sites_data_root}/{site}/hydrology/{site}_breaches.gpkg"
     type: file
 
+  # A colleague's per-site vegetation-classification map
+  # (map_{site}_{id}_all.tif, categorical/color-table raster) --
+  # {id} varies unpredictably by site, so resolve_veg_class_map()
+  # globs within this directory rather than templating the filename.
+  veg_maps_dir:
+    template: "{@sites_data_root}/{site}/maps"
+    type: dir
+
 # ---------------------------------------------------------------------
 # Parameter declarations
 # ---------------------------------------------------------------------

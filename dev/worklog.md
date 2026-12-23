@@ -16,7 +16,84 @@ reading it in full.
 
 ---
 
+## 2026-12-23 — branch five-site-hydrology
+
+### Vegetation-class sampling: `resolve_veg_class_map()`, `sample_veg_class()`, `04` driver
+
+Implemented the vegetation-class-vs-inundation-metrics plan from
+`dev/workplan.md` (started 2026-12-21, interrupted mid-session, then
+continued with some exploratory stats added directly by the user).
+
+- `R/resolve_veg_class_map.R`: globs
+  `map_<site>_*_all.tif` under a site's `maps/` directory (the file's
+  numeric id segment varies unpredictably by site), erroring on 0 or
+  >1 matches, mirroring `resolve_deployment_file()`'s shape. Added
+  `veg_maps_dir` to `inundation_metrics/paths.yml`
+  (`{sites_data_root}/{site}/maps`); not added to `lidar/paths.yml`'s
+  copy of `sites_data_root` since nothing in `lidar/` resolves this
+  path, so leaving its copy unchanged doesn't actually desync
+  anything in practice -- flagged in case that changes later.
+- `R/sample_veg_class.R`: nearest-cell-samples a categorical
+  vegetation-class raster at each point's easting/northing (no
+  bilinear interpolation, unlike `sample_dtm()`, since the raster is
+  categorical), returning `veg_class` (an ordered factor, levels
+  taken from the raster's own category table) and `veg_class_code`
+  (integer). Same skip-if-exists CSV cache pattern as `sample_dtm()`.
+  Both get `tests/testthat/test-*.R` coverage (16 tests total).
+- `inundation_metrics/04_sample_vegetation_class.R`: drives the
+  above across all 5 sites with logger data (skipping a site with no
+  map yet, e.g. `oth`), writing per-site caches to
+  `inundation_metrics/Data/veg_class_samples/<site>_veg_class.csv`
+  and the combined result to `sites_combined_with_veg_class.Rds`/
+  `.csv`. Result: 269 rows across `ess`/`peg`/`rr`/`wel`/`wes`; 19 end
+  up with `veg_class = NA` (outside a map's extent, or on an
+  unclassified cell) -- worth checking isn't concentrated in one site
+  before drawing conclusions from the report.
+- Fixed `resolve_veg_class_map()`'s `maps_dir` default from an inline
+  `pathtools::get_path(...)` call (which `lintr`'s
+  `indentation_linter` couldn't satisfy without exceeding the
+  80-character line limit) to a `NULL` default resolved inside the
+  function body -- matches the pattern already used by
+  `resolve_ground_source.R`, `recalibrate.R`, etc.
+- `inundation_metrics/05_vegetation_metrics_report.Rmd` had two
+  chunks both labeled `sina-plots`, which made `knitr` error out
+  ("Duplicate chunk label") and blocked any render. Renamed the
+  second (the user's own exploratory variant, with median crossbars
+  and a log-scaled y-axis) to `sina-plots-median` so the report
+  renders end to end again. Left its exploratory content (that
+  variant plus the `lmer`/`lm` + `emmeans` model-fitting chunks that
+  follow it) untouched for now -- the user wants to revisit editing
+  the report's content in a separate pass, after these commits.
+- Deleted `dev/scratch_plot.R`/`dev/scratch_plot.png`: the user's own
+  ad hoc exploration from the interrupted session, superseded by the
+  report itself.
+- Committing in two steps per the user's request: everything above
+  except the `.Rmd`, then the `.Rmd` alone.
+
 ## 2026-12-21 — branch five-site-hydrology
+
+### Close out five-site-hydrology plan; start vegetation-class analysis plan
+
+`dev/workplan.md`'s five-site-hydrology plan (Phases 0-8) is done --
+all the implemented/verified work is already detailed across this
+file's entries from 2026-12-15 through 2026-12-21. Closed it out:
+moved its remaining open items (OTH logger-count mismatch, OTH breach
+assessment, OTH recalibration sign-off, the lidar CSF-tuning rollout
+for WEL/WES/PEG, and the undecided downstream-recalibration-
+visibility question) into a new `dev/pending.md` -- a standing to-do
+list for open items orphaned by a closed-out plan, kept separate from
+this worklog (a history of what happened, not a task list) per the
+user's preference. The `recalibrate_sites.R`/pathtools-rewiring item
+was left out of `pending.md` since it was a decision (intentionally
+out of scope, not an open task), not a to-do.
+
+`workplan.md` was reset to its placeholder, then immediately
+repopulated with a new plan: sampling a colleague's per-site
+vegetation-class maps (`U:/projects/uas_veg/sites/<site>/maps/
+map_<site>_*_all.tif`) at each water-logger plot and building a
+cross-site sina-plot report relating vegetation class to inundation
+metrics. See `workplan.md` for that plan's detail; this entry only
+records the closure of the prior one.
 
 ### Breach assessment wrap-up (rr, ess, wes, wel), sink-fill bugfix reruns, and full regression rerun
 
