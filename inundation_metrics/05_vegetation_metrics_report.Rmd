@@ -1,0 +1,191 @@
+---
+title: "Vegetation class vs. inundation metrics"
+author: "Ethan Plunkett"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+
+knitr::opts_chunk$set(echo = FALSE)
+setwd(here::here())
+library(dplyr)
+library(ggplot2)
+library(ggforce)
+
+data <- readr::read_rds(
+   "inundation_metrics/Data/sites_combined_with_veg_class.Rds"
+)
+
+# Focus on marsh zonation -- water-classified loggers (including
+# creek/pond loggers that the UAS map classifies as open water)
+# aren't of interest here. The saved dataset keeps these rows; only
+# this report drops them. See dev/workplan.md, "Resolved: filter out
+# the Water vegetation class".
+data <- data |>
+   filter(veg_class != "Water") |>
+   mutate(veg_class = droplevels(veg_class))
+
+metrics <- c("Proportion_Time_Inundated", "Median_Time_Inundated",
+             "Median_Inundation_Level", "Percentile_80_Depth",
+             "Percentile_95_Depth", "Wet_75_Percentile_Depth")
+
+metric_labels <- c(
+   Proportion_Time_Inundated = "Proportion of Time Inundated",
+   Median_Time_Inundated     = "Median Duration of Inundation Events (hours)",
+   Median_Inundation_Level   = "Median Inundation Level (m)",
+   Percentile_80_Depth       = "80th Percentile Depth (m)",
+   Percentile_95_Depth       = "95th Percentile Depth (m)",
+   Wet_75_Percentile_Depth   = "75th Percentile Wet Depth (m)"
+)
+
+# Fixed categorical color order (never cycled) -- the first 5 slots of
+# the project's standard 8-hue categorical sequence. 5 series exceeds
+# that palette's documented all-pairs CVD-safe cap of 3, so point
+# shape is added as a secondary cue alongside color.
+site_colors <- c(ess = "#257de0", peg = "#f47230", rr = "#00b894",
+                 wel = "#f2a600", wes = "#ee7fac")
+site_shapes <- c(ess = 16, peg = 17, rr = 15, wel = 18, wes = 8)
+
+```
+
+Sina plots of each inundation metric by vegetation class, points
+colored and shaped by site. `Water`-classified loggers are excluded
+(see setup chunk).
+
+```{r sina-plots, fig.width = 8, fig.height = 5}
+
+for (metric in metrics) {
+   
+   p <- ggplot(data, aes(x = veg_class, y = .data[[metric]])) +
+      geom_sina(aes(color = Site, shape = Site), size = 2, alpha = 0.8,
+                maxwidth = 0.6) +
+      scale_color_manual(values = site_colors) +
+      scale_shape_manual(values = site_shapes) +
+      labs(title = metric_labels[[metric]], x = "Vegetation class",
+           y = metric_labels[[metric]]) +
+      theme_minimal(base_size = 12) +
+      theme(panel.grid.minor   = element_blank(),
+            panel.grid.major.x = element_blank(),
+            plot.title         = element_text(face = "bold"))
+   
+   print(p)
+}
+
+```
+
+
+
+Sina plots of each inundation metric by vegetation class, points
+colored and shaped by site. `Water`-classified loggers are excluded
+(see setup chunk).
+
+```{r sina-plots-median, fig.width = 8, fig.height = 5}
+
+for (metric in metrics) {
+
+   p <- ggplot(data, aes(x = veg_class, y = .data[[metric]])) +
+      geom_sina( size = 2, alpha = 0.8,
+                 maxwidth = 0.6) +
+      labs(title = metric_labels[[metric]], x = "Vegetation class",
+           y = metric_labels[[metric]]) +
+      stat_summary(
+         fun = median, 
+         geom = "crossbar", 
+         width = 0.7,       # Controls the horizontal length of the median line
+         linewidth = 0.5,   # Controls line thickness
+         color = "black"    # Ensures the median line stands out against colored points
+      ) +
+      theme_minimal(base_size = 12) +
+      theme(panel.grid.minor   = element_blank(),
+            panel.grid.major.x = element_blank(),
+            plot.title         = element_text(face = "bold"))
+   
+   
+   if(metric == "Median_Time_Inundated") {
+      p <- p + 
+         scale_y_log10()
+   }
+
+   
+   print(p)
+}
+
+```
+
+```{r lme4 model with random site effect}
+
+
+# Install packages if needed
+# install.packages(c("lme4", "lmerTest", "emmeans"))
+
+library(lme4)
+library(lmerTest)
+library(emmeans)
+
+
+# 1. Fit the model
+# outcome: continuous variable
+# group: categorical grouping variable (fixed effect)
+# subject_id: grouping factor for random intercepts (e.g., participants, schools, plots)
+model <- lmer(Percentile_95_Depth ~ veg_class + (1 | Site), data = data)
+
+# 2. Test overall group differences (Type III ANOVA with Satterthwaite's method)
+anova(model)
+
+emmeans(model, pairwise ~ veg_class)
+
+
+
+responses <- metrics
+fixed     <- "veg_class"
+random    <- "(1 | Site)"
+
+# Use only rows complete for all variables so models are comparable
+vars <- c(responses, fixed, "Site")
+data_cc <- na.omit(data[, vars])
+
+models <- lapply(responses, function(y) {
+  f <- reformulate(c(fixed, random), response = y)
+  lmer(f, data = data_cc)
+})
+names(models) <- responses
+
+# Inspect results
+lapply(models, summary)
+sapply(models, isSingular)
+lapply(models, function(x) emmeans(x, pairwise ~ veg_class))
+
+```
+
+
+
+
+```{r lm model with fixed site effects}
+
+responses <- metrics
+
+
+responses <-  "Percentile_95_Depth"
+fixed     <- c("veg_class", "Site")
+
+
+# Use only rows complete for all variables so models are comparable
+vars <- c(responses, fixed, "Site")
+data_cc <- na.omit(data[, vars])
+data_cc$Site <- as.factor(data_cc$Site)
+
+models <- lapply(responses, function(y) {
+  f <- reformulate(c(fixed), response = y)
+  lm(f, data = data_cc)
+})
+names(models) <- responses
+
+# Inspect results
+lapply(models, summary)
+# sapply(models, isSingular)
+lapply(models, function(x) emmeans(x, pairwise ~ veg_class))
+
+
+
+```
