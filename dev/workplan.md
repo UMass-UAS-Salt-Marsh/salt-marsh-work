@@ -77,6 +77,13 @@ simplification of the "fit models" chunk, not just an addition).
   coefficients) to an `.Rds`, keyed by site/response — Phase 3 needs
   the actual model objects for `terra::predict()`, not just the
   coefficient table.
+- **Open question:** the three early exploratory scatter-plot chunks
+  (above the "fit models" chunk) still use ad hoc per-response type
+  filters (`"Plat"`, `"Plat,Edge"`) left over from before this
+  revisit. Leaving them as-is (out of scope -- this revisit only
+  touches the model table/summary/prediction, not the scatter plots)
+  unless you'd rather make them consistent with the new fixed filter
+  too.
 
 ## Phase 3 — raster prediction per site/metric
 
@@ -93,12 +100,15 @@ For each site and each metric, use that site's winning model
   against the saved `lm` object.
 - Clip to the site footprint the same way `01_sink_fill.R` already
   does (`crop_to_footprint()`, `lidar/paths.yml`'s `site_footprint`).
-- New `paths.yml` entries for the output raster(s) — proposed:
-  `predicted_metric_raster` templated under the existing
-  `sink_fill_dir` (`{@sink_fill_dir}/predicted_{metric}_
-  {ground_source}.tif`), matching the convention that derived hydro
-  rasters live under `sites_data_root`, not in the committed
-  `inundation_metrics/Data/`.
+- **Resolved — output location:** a new sibling directory to
+  `sink_fill_dir`, not nested under it (these are a distinct derived
+  product -- model predictions -- not another sink-fill output). Added
+  to `paths.yml`:
+  - `metric_dir`: `{@sites_data_root}/{site}/hydrology/metrics`
+  - `predicted_metric_raster`: `{@metric_dir}/predicted_{metric}_
+    {ground_source}.tif`
+  - `metric` added as a new free-form (unenumerated) parameter,
+    matching `ground_source`'s style.
 - New driver script `inundation_metrics/06_predict_metric_rasters.R`
   (keeps the existing numbering scheme, since it depends on both `02`
   and `03`/their outputs and runs after `04`/`05` in the sense of
@@ -107,6 +117,29 @@ For each site and each metric, use that site's winning model
 - Extract the reusable prediction logic into `R/` (one function per
   file, per `CLAUDE.md`'s convention) rather than leaving it inline in
   the driver — e.g. `R/predict_metric_raster.R` — with a test.
+- **Open question — extrapolation:** several retained metrics are
+  bounded (e.g. `Proportion_Time_Inundated` in `[0, 1]`), but a linear
+  model predicted across the *entire* site raster will extrapolate
+  well beyond the elevation/fill_height range any logger actually
+  sampled, and can produce values outside that bound (negative
+  proportions, depths, etc.). Options: (a) predict everywhere and
+  leave it, noting the caveat in the report; (b) mask/NA out pixels
+  outside the convex hull or simple min/max range of the predictors
+  observed at that site's loggers before predicting there; (c) clip
+  the predicted values themselves to each metric's valid range
+  (e.g. `pmax(0, pmin(1, x))` for a proportion) without masking the
+  extent. (b) is more defensible statistically (visibly shows where
+  the model is extrapolating rather than silently producing a
+  plausible-looking but unsupported number); (c) is simpler but can
+  paper over bad predictions. Need a decision before implementing.
+- **Open question — model-object persistence:** `lm` objects retain
+  their model frame/call environment by default, which would
+  duplicate the (filtered) input data inside `Best_Models.Rds`
+  unnecessarily. Plan to fit with `model = FALSE, x = FALSE, y =
+  FALSE` to keep the saved object lean — safe here since all
+  predictors are numeric (no factor levels that `predict()` would
+  need the original frame to re-derive). Flagging as an
+  implementation note, not a decision needed from you.
 
 ## Phase 4 — write-up in `inundation_metrics/report.md`
 

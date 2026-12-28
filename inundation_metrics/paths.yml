@@ -111,6 +111,24 @@ paths:
     template: "{@sites_data_root}/{site}/hydrology/{site}_breaches.gpkg"
     type: file
 
+  # ---------------------------------------------------------------------
+  # Per-site raster predictions of an inundation metric from its
+  # best-fit regression model (dev/workplan.md's elevation/sink-fill
+  # regression revisit, Phase 3) -- a sibling of sink_fill_dir, not
+  # nested under it, since these are a distinct derived product (model
+  # predictions) rather than another sink-fill output. Keyed by
+  # `ground_source` for the same reason sink_fill_dir is, and by
+  # `metric` (the response column name, e.g.
+  # "Proportion_Time_Inundated") since one site has one predicted
+  # raster per retained metric.
+  # ---------------------------------------------------------------------
+  metric_dir:
+    template: "{@sites_data_root}/{site}/hydrology/metrics"
+    type: dir
+  predicted_metric_raster:
+    template: "{@metric_dir}/predicted_{metric}_{ground_source}.tif"
+    type: file
+
   # A colleague's per-site vegetation-classification map
   # (map_{site}_{id}_all.tif, categorical/color-table raster) --
   # {id} varies unpredictably by site, so resolve_veg_class_map()
@@ -136,3 +154,8 @@ parameters:
   # `method` with an optional disambiguator (flight date or
   # photo_dem_source). See resolve_ground_source() in R/.
   ground_source:
+  # An inundation-metric response column name (e.g.
+  # "Proportion_Time_Inundated") -- not enumerated, since the set of
+  # metrics retained for regression has already changed once (see
+  # dev/workplan.md) and may again.
+  metric:
