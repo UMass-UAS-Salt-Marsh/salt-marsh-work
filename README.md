@@ -231,6 +231,29 @@ folder per deployment.
   See [`dev/breach_roads.md`](dev/breach_roads.md) for the
   breaching/clipping design and current per-site breach-assessment
   status.
+* `04_sample_vegetation_class.R` — for each site in
+  `sites_combined.Rds` (`rr`, `wes`, `wel`, `peg`, `ess`), resolves a
+  colleague's vegetation-classification raster
+  (`resolve_veg_class_map()`) and samples it at every logger location
+  (`sample_veg_class()`), adding an ordered-factor `veg_class` (`Water
+  < Low marsh < Intermediate marsh < High marsh`) and integer
+  `veg_class_code` column. Caches each site's sample to
+  `inundation_metrics/Data/veg_class_samples/<site>_veg_class.csv` and
+  writes the combined result to `inundation_metrics/Data/
+  sites_combined_with_veg_class.{Rds,csv}`, then renders
+  `05_vegetation_metrics_report.Rmd`.
+* `05_vegetation_metrics_report.Rmd` — consumes
+  `sites_combined_with_veg_class.Rds`. Sina plots of all 6 inundation
+  metrics by `veg_class` (site-colored and pooled, excluding
+  `veg_class == "Water"` and `Creek`/`Pond`/`Ditch`-type loggers), plus
+  a regression analysis (`lm(metric ~ veg_class + Site)`, nested
+  F-test vs. `Site` alone, BH-adjusted p-values, Tukey pairwise
+  contrasts) for the 4 metrics retained after a multiple-comparison
+  discussion: `Proportion_Time_Inundated`, `Median_Time_Inundated`,
+  `Wet_75_Percentile_Depth`, `Percentile_95_Depth`. A four-panel
+  summary figure and a site-colored supplementary figure for
+  `Wet_75_Percentile_Depth` (illustrating its site confounding) are
+  also exported as standalone PNGs alongside the HTML report.
 * Key shared functions: `calculate_inundation_metrics()`
   (orchestrator); `read_logger()`/`process_logger()` (read one
   calibrated file, standardize its depth column, restrict to the

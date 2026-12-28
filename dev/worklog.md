@@ -16,6 +16,111 @@ reading it in full.
 
 ---
 
+## 2026-12-28 — branch five-site-hydrology
+
+### Vegetation-class regression and site-colored supplementary figure
+
+Continued `inundation_metrics/05_vegetation_metrics_report.Rmd`
+(started 2026-12-23). Added a regression analysis and two new
+figures, leaving the earlier sina-plot and exploratory `lme4`/`lm`
+chunks untouched.
+
+- Discussed method choice before implementing: `lm(metric ~
+  veg_class + Site)` with `Site` as a fixed effect, not `lmer()` with
+  `Site` as a random intercept — only 5 sites makes random-effect
+  variance-component estimation unreliable, confirmed empirically via
+  a singular fit for `Median_Time_Inundated` under `lmer()`. Used a
+  nested-model F-test (`anova(reduced, full)` comparing `metric ~
+  Site` vs. `metric ~ veg_class + Site`) in place of `car::Anova()`
+  (not installed), which is order-independent and equivalent to a
+  Type II test with no interaction term.
+- Discussed and reduced the 6 inundation metrics to 4 before running
+  any regression, to limit the multiple-comparison burden:
+  `Proportion_Time_Inundated`, `Median_Time_Inundated`,
+  `Wet_75_Percentile_Depth` (kept over the correlated
+  `Median_Inundation_Level`), and `Percentile_95_Depth`. Documented
+  what each of the 6 metrics represents (grounded in
+  `R/calculate_inundation_metrics.R`) as a new table in `README.md`.
+- Added a `Type`-based filter alongside the existing `veg_class !=
+  "Water"` filter, dropping loggers sited in Creek/Pond/Ditch
+  features even when the map's pixel happens to classify as non-Water
+  (narrower than the raster's resolution); `Edge` loggers are kept
+  since it's ambiguous whether "Edge" means the marsh-zonation
+  gradient or a water's edge.
+- New `regression-figure` chunk: four-panel sina-plot figure (one
+  panel per retained metric), black median crossbars, and
+  `ggsignif::geom_signif()` brackets for Tukey-significant pairwise
+  contrasts only where the metric's BH-adjusted omnibus p-value
+  clears 0.05. Combined via `patchwork::wrap_plots()`. Caption written
+  to stand alone, since the figure will be copied into a separate
+  write-up without this Rmd's other figures.
+- Diagnosed why `Wet_75_Percentile_Depth` shows nearly identical
+  pooled medians for Intermediate vs. High marsh despite a highly
+  significant pairwise difference: a Simpson's-paradox-style site
+  confound. `wes` (mostly Intermediate-marsh loggers) sits at a
+  middling depth at every class; `peg` (mostly High-marsh loggers)
+  runs comparatively deep at every class — within any single site the
+  classes separate cleanly, but uneven class/site composition cancels
+  the gap out when pooled.
+- New `supplementary-site-colored` chunk to show this directly: same
+  `Wet_75_Percentile_Depth` sina plot, points colored/shaped by site,
+  each site's own median drawn as a colored bar matching its point
+  color. Iterated through several approaches before landing on the
+  final one:
+  - `stat_summary(geom = "crossbar")` + `position_dodge()` looked
+    clean but `ggplot2` 4.0.1 silently ignores `alpha` on
+    crossbar/rect geoms (confirmed via minimal repro), and the dodge
+    width was actually too narrow for the bar width — adjacent sites'
+    bars were truly overlapping, just hidden by opaque stacking (the
+    "non-overlapping x intervals" warning was a real correctness
+    issue, not cosmetic).
+  - Replaced with a manually computed per-(`veg_class`, `Site`)
+    median data frame plus explicit `xmin`/`xmax` offsets and
+    `geom_segment()`, which does respect `alpha` and made the overlap
+    issue visible and controllable. Bars are deliberately left wide
+    enough to sometimes overlap between sites (acceptable since sites
+    rarely share a y-value), 2.5× the original crossbar width, with
+    30% transparency and no crossbar glyph in the legend.
+  - Legend uses full site names (`site_labels`, sourced from
+    `inundation_metrics/Data/sites.txt`'s `site_name` column, with
+    `peg`'s shortened to "Peggotty Beach"); tried an inset top-right
+    position but it overlapped data points, so it's back to the
+    default outside-right position.
+  - Median-bar linewidth went through several passes (0.5 to match
+    the main figure's crossbar, then explicitly set to 1, then 1.25)
+    to get a visual weight that reads clearly against the sina points
+    without dominating them.
+  - All of the above was iterated via standalone scratch scripts
+    (`.R` files + `ggsave()` to PNG, viewed directly) rather than
+    full Rmd re-knits, per request, until the figure was finalized;
+    only then was it copied into the Rmd and the full document
+    re-rendered to confirm.
+- Both new figures are now also exported as standalone PNGs
+  (`inundation_metrics/regression-figure.png` and
+  `inundation_metrics/supplementary-site-colored.png`) via `ggsave()`
+  calls added to their chunks, using `here::here()` rather than a
+  project-root-relative path — `rmarkdown::render()` resets the
+  working directory to the Rmd's own directory
+  (`inundation_metrics/`) at the start of each chunk, so the
+  `setwd(here::here())` done in `setup` only holds for that one
+  chunk. Each export uses the same `width`/`height` (inches) as its
+  chunk's `fig.width`/`fig.height`, so line widths, point sizes, and
+  text scale identically to the copy embedded in the HTML report;
+  only `dpi` (300, vs. knitr's default) differs, for a crisper
+  standalone file. Added `/inundation_metrics/*.png` to `.gitignore`
+  as a regenerable rendering artifact, alongside the existing
+  `*.html` rule.
+- Ran `lintr::lint()` on the Rmd before committing, fixing only the
+  hits inside this session's new/changed lines (hanging-indent and a
+  trailing blank line before a chunk's closing fence); left the
+  pre-existing lint hits in the untouched `sina-plots`/`lme4`/`lm`
+  chunks alone, per the "don't lint files this commit didn't touch"
+  rule.
+- Committed `.gitignore`, `README.md`, and the Rmd together (commit
+  `cdcb140`); left the `rmarkdown::render()`-generated
+  `inundation_metrics/report.md` intermediate file untracked, at the
+  user's request.
+
 ## 2026-12-23 — branch five-site-hydrology
 
 ### Vegetation-class sampling: `resolve_veg_class_map()`, `sample_veg_class()`, `04` driver

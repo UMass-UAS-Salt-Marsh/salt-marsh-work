@@ -1,3 +1,19 @@
+2026-12-28
+==========
+
+*   Added vegetation-class sampling to the inundation-metrics dataset.
+    `resolve_veg_class_map()` and `sample_veg_class()` sample each
+    site's vegetation-classification map at every logger location,
+    adding `veg_class`/`veg_class_code` columns; new
+    `04_sample_vegetation_class.R` driver writes the combined
+    `sites_combined_with_veg_class.{Rds,csv}`.
+
+*   New `05_vegetation_metrics_report.Rmd`: sina plots of inundation
+    metrics by vegetation class, plus a regression analysis
+    (`lm(metric ~ veg_class + Site)`) testing for meaningful
+    differences among vegetation classes, with a four-panel summary
+    figure and a site-colored supplementary figure.
+
 2026-10-29
 ==========
 
