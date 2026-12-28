@@ -2,7 +2,7 @@
 #'
 #' Writes `im` (the per-logger metrics table from
 #' [calculate_inundation_metrics()], as tagged with `Site` and
-#' `deployment_date` in `01_calculate_metrics_and_combine.R`) to
+#' `deployment_date` in `02_calculate_metrics_and_combine.R`) to
 #' `output_file`, and also writes a GeoPackage version
 #' (`{site}_inundation_metrics.gpkg`, alongside `output_file`) so the
 #' metrics can be opened directly in QGIS, with the site code in the
@@ -24,7 +24,7 @@
 #' @param im Per-logger inundation metrics for one deployment, as
 #'    returned by [calculate_inundation_metrics()], with a `Site`
 #'    column already set to a single, consistent site code (as
-#'    `01_calculate_metrics_and_combine.R` does before calling this).
+#'    `02_calculate_metrics_and_combine.R` does before calling this).
 #' @param output_file Path to write the resulting `.csv` file to --
 #'    normally `{analysis_dir}/inundation_metrics.csv`, where
 #'    `analysis_dir` is resolved via

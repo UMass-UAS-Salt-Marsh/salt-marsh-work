@@ -126,7 +126,7 @@ for (i in seq_len(nrow(deployment_keys))) {
    analysis_dir <- pathtools::get_path("analysis_dir", site = site,
                                        date_deployed = date_deployed)
    report_path <- rmarkdown::render(
-      input       = "inundation_metrics/02_hydrology_regression_and_plots.Rmd",
+      input       = "inundation_metrics/03_hydrology_regression_and_plots.Rmd",
       params      = list(site = site, date_deployed = date_deployed),
       output_file = "hydrology_report.html",
       output_dir  = analysis_dir,

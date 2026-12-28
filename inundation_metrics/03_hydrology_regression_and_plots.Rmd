@@ -24,7 +24,7 @@ sites <- readr::read_tsv("inundation_metrics/Data/sites.txt", show_col_types = F
 data <- left_join(data, sites, by = "Site")
 
 # Single-deployment mode: when both params are supplied (see
-# inundation_metrics/01_calculate_metrics_and_combine.R), scope every
+# inundation_metrics/02_calculate_metrics_and_combine.R), scope every
 # downstream chunk to just that deployment instead of the full
 # cross-deployment combine. See dev/workplan.md, Phase 8.
 single_deployment <- !is.null(params$site) && !is.null(params$date_deployed)

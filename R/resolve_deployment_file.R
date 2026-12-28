@@ -14,7 +14,7 @@
 #'    must never read its own recalibrated output back as input, or
 #'    each rerun would compound the correction) and by the
 #'    recalibration report `.Rmd`s. If `TRUE` (used by
-#'    `01_calculate_metrics_and_combine.R`), reads
+#'    `02_calculate_metrics_and_combine.R`), reads
 #'    `recalibration_parameters_file` (see
 #'    [read_recalibration_parameters()]) and returns
 #'    `recalibrated_deployment_file` instead when

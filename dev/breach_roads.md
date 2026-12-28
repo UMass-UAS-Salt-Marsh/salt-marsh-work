@@ -200,7 +200,7 @@ Returns `NULL` (after warning) when the file is absent, or a
 `data.frame(x1, y1, x2, y2)` ready for `breach_roads()`, already
 reprojected into `raster_crs`.
 
-### Driver wiring — `inundation_metrics/03_sink_fill.R`
+### Driver wiring — `inundation_metrics/01_sink_fill.R`
 
 ```r
 ground <- resolve_ground_source(site, method = ground_source_method)
@@ -278,7 +278,7 @@ surveyed extent.
   `SpatVector` or a path to either. Reprojects `footprint` to
   `raster`'s CRS if they differ. No knowledge of sites/paths --
   file-I/O-free like `breach_roads()`.
-- Driver wiring (`inundation_metrics/03_sink_fill.R`): after
+- Driver wiring (`inundation_metrics/01_sink_fill.R`): after
   `fill_sinks()` writes `filled_ground_raster`/`fill_height_raster`,
   both are cropped/masked against `site_footprint` (resolved from
   `lidar/paths.yml`, via `pathtools::with_path_scheme()`, same
@@ -295,7 +295,7 @@ Implemented:
 
 - `R/breach_roads.R`, `R/read_road_breaches.R`, `R/crop_to_footprint.R`.
 - `inundation_metrics/paths.yml`: new `road_breaches_file` template.
-- `inundation_metrics/03_sink_fill.R`: wired breach → fill → clip into
+- `inundation_metrics/01_sink_fill.R`: wired breach → fill → clip into
   the per-site loop.
 - Tests: `tests/testthat/test-breach_roads.R`,
   `test-read_road_breaches.R`, `test-crop_to_footprint.R` -- full

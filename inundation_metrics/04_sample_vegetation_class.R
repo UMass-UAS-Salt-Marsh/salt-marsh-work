@@ -16,7 +16,7 @@ data <- readr::read_rds("inundation_metrics/Data/sites_combined.Rds")
 # fill_height, which depends on this repo's own sink-fill output.
 # A site with no map yet (oth, as of 2026-12-21 -- see
 # dev/pending.md) is skipped rather than failing the whole run,
-# mirroring 01_calculate_metrics_and_combine.R's "no deployments
+# mirroring 02_calculate_metrics_and_combine.R's "no deployments
 # found" skip.
 sites <- unique(data$Site)
 

@@ -16,7 +16,7 @@
 #
 # A site without a resolvable footprint/USGS-tile lookup (oth, ess, as
 # of this writing) is skipped with a message rather than failing the
-# whole run, matching 01_calculate_metrics_and_combine.R's pattern.
+# whole run, matching 02_calculate_metrics_and_combine.R's pattern.
 #
 # A site with no <site>_breaches.gpkg (see dev/breach_roads.md) runs
 # unbreached, with a warning -- inspect its fill-height raster for

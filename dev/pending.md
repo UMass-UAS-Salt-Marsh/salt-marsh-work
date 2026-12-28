@@ -25,12 +25,12 @@ until it's understood.
 
 ## OTH breach assessment
 
-`oth` has a `fill_height_usgs.tif` (via `03_sink_fill.R`) but hasn't
+`oth` has a `fill_height_usgs.tif` (via `01_sink_fill.R`) but hasn't
 been reviewed for whether road/culvert crossings need breach lines
 (`oth_breaches.gpkg`) -- see `README.md`'s `inundation_metrics/`
 "Running this for a new site" steps 6-7 and `dev/breach_roads.md`.
 Until reviewed, `oth` stays out of `sites_with_fill_height` in
-`01_calculate_metrics_and_combine.R`.
+`02_calculate_metrics_and_combine.R`.
 
 **Status:** not assessed; OTH is being deprioritized (see
 `dev/worklog.md`'s five-site-hydrology entries), so this may stay
@@ -43,7 +43,7 @@ OTH's one deployment (`2022_07_07`) hasn't had its
 pattern check (`README.md`'s `logger_recalibration/` section, step
 5), so `recalibration_complete` is still `false` in its
 `recalibration_parameters.yml` and it isn't picked up by
-`01_calculate_metrics_and_combine.R` yet.
+`02_calculate_metrics_and_combine.R` yet.
 
 **Status:** pending; OTH is being deprioritized, so this may stay
 pending indefinitely.

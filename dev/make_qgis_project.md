@@ -103,7 +103,7 @@ Don't guess any of these -- look them up:
 - **Deployment date(s)**: `ls {sites_data_root}/{site}/water_logger/`.
   A site can have more than one; pick the one whose recalibrated CSV
   and inundation-metrics GeoPackage you actually want in the project
-  (normally the one `inundation_metrics/01_calculate_metrics_and_combine.R`
+  (normally the one `inundation_metrics/02_calculate_metrics_and_combine.R`
   has already produced output for).
 - **Footprint file**: check `lidar/paths.yml`'s `site_footprint`
   overrides for the target site, or just
@@ -115,12 +115,12 @@ Don't guess any of these -- look them up:
   layer won't open.
 - **Recalibrated CSV / inundation-metrics GeoPackage**: confirm these
   already exist on disk for the chosen deployment date (they're
-  produced by `inundation_metrics/01_calculate_metrics_and_combine.R`)
+  produced by `inundation_metrics/02_calculate_metrics_and_combine.R`)
   -- `ls {sites_data_root}/{site}/water_logger/{date_deployed}/` and
   its `analysis/` subfolder.
 - **Sink-fill rasters**: confirm
   `{sites_data_root}/{site}/hydrology/sink_fill/{filled,fill_height}_{ground_source}.tif`
-  exist (from `inundation_metrics/03_sink_fill.R`). No path edit
+  exist (from `inundation_metrics/01_sink_fill.R`). No path edit
   needed either way, but worth confirming the files are actually
   there.
 

@@ -110,7 +110,7 @@ deployment file plus `Original Elevation`, with `Elevation` replaced
 by `original_elevation - mean_wse_diff` for each `use == TRUE`
 logger -- which `resolve_deployment_file(site, date_deployed,
 apply_recalibration = TRUE)` then returns in place of the raw
-deployment file (used by `01_calculate_metrics_and_combine.R`,
+deployment file (used by `02_calculate_metrics_and_combine.R`,
 not by `recalibrate()` itself or either `.Rmd` report, which always
 read the raw file to avoid compounding the correction on reruns). A
 deployment with no recalibration at all can set `no_recalibration:
@@ -185,35 +185,7 @@ under `{sites_data_root}/{site}/water_logger/{date_deployed}/`, with
 `raw/` and `calibrated/` logger files and an `analysis/` output
 folder per deployment.
 
-* `01_calculate_metrics_and_combine.R` — for each site in
-  `inundation_metrics/Data/sites.txt` with deployments found on the
-  NAS (`rr`, `oth`, `wes`, `wel`, `peg`, `ess`), reads calibrated
-  logger files plus a deployment file, calls
-  `calculate_inundation_metrics()`, samples `fill_height` at each
-  logger (via `sample_dtm()`) for sites in its hardcoded
-  `sites_with_fill_height` allowlist, writes that deployment's
-  metrics to `analysis_dir/inundation_metrics.csv` and
-  `analysis_dir/{site}_inundation_metrics.gpkg` via
-  `write_deployment_metrics()`, and writes the combined result across
-  every deployment to `inundation_metrics/Data/sites_combined.Rds`.
-  After the combine, it also renders `02_hydrology_regression_and_
-  plots.Rmd` once per successfully processed deployment, scoped to
-  just that deployment, to `analysis_dir/hydrology_report.html` --
-  unconditional, independent of recalibration sign-off.
-* `02_hydrology_regression_and_plots.Rmd` — consumes
-  `sites_combined.Rds`, produces scatter plots and a per-site/per-
-  response linear model table (`Model_Coefficients.csv`). Fits two
-  model families per response/type: `~Elevation` for every site, and
-  `~Elevation + fill_height` for any site that actually has
-  non-missing `fill_height` values in the data (i.e. was in `01`'s
-  `sites_with_fill_height` allowlist) -- both land in
-  `Model_Coefficients.csv` with `Predictors`/`Fill_Height` columns
-  distinguishing them. Takes optional `site`/`date_deployed` params
-  (both `NULL` by default); when both are supplied it scopes every
-  chunk to that one deployment and skips the `Model_Coefficients.csv`
-  write (a cross-deployment artifact) -- see
-  `01_calculate_metrics_and_combine.R`'s per-deployment render above.
-* `03_sink_fill.R` — per site (its own hardcoded `sites` vector, not
+* `01_sink_fill.R` — per site (its own hardcoded `sites` vector, not
   `sites.txt`), resolves a ground elevation raster
   (`resolve_ground_source()`, one of `"usgs"`, `"photo_dem"`,
   `"csf"`, or `"usgs_plus_floor"`), optionally breaches road/culvert
@@ -230,7 +202,37 @@ folder per deployment.
   `{site}_breaches.gpkg` -- messages and runs unbreached silently).
   See [`dev/breach_roads.md`](dev/breach_roads.md) for the
   breaching/clipping design and current per-site breach-assessment
-  status.
+  status. A prerequisite of `02` (fill_height sampling) and `03`
+  (the `~Elevation + fill_height` model family) -- run this first.
+* `02_calculate_metrics_and_combine.R` — for each site in
+  `inundation_metrics/Data/sites.txt` with deployments found on the
+  NAS (`rr`, `oth`, `wes`, `wel`, `peg`, `ess`), reads calibrated
+  logger files plus a deployment file, calls
+  `calculate_inundation_metrics()`, samples `fill_height` at each
+  logger (via `sample_dtm()`) for sites in its hardcoded
+  `sites_with_fill_height` allowlist (depends on `01`'s output),
+  writes that deployment's metrics to
+  `analysis_dir/inundation_metrics.csv` and
+  `analysis_dir/{site}_inundation_metrics.gpkg` via
+  `write_deployment_metrics()`, and writes the combined result across
+  every deployment to `inundation_metrics/Data/sites_combined.Rds`.
+  After the combine, it also renders `03_hydrology_regression_and_
+  plots.Rmd` once per successfully processed deployment, scoped to
+  just that deployment, to `analysis_dir/hydrology_report.html` --
+  unconditional, independent of recalibration sign-off.
+* `03_hydrology_regression_and_plots.Rmd` — consumes
+  `sites_combined.Rds`, produces scatter plots and a per-site/per-
+  response linear model table (`Model_Coefficients.csv`). Fits two
+  model families per response/type: `~Elevation` for every site, and
+  `~Elevation + fill_height` for any site that actually has
+  non-missing `fill_height` values in the data (i.e. was in `02`'s
+  `sites_with_fill_height` allowlist) -- both land in
+  `Model_Coefficients.csv` with `Predictors`/`Fill_Height` columns
+  distinguishing them. Takes optional `site`/`date_deployed` params
+  (both `NULL` by default); when both are supplied it scopes every
+  chunk to that one deployment and skips the `Model_Coefficients.csv`
+  write (a cross-deployment artifact) -- see
+  `02_calculate_metrics_and_combine.R`'s per-deployment render above.
 * `04_sample_vegetation_class.R` — for each site in
   `sites_combined.Rds` (`rr`, `wes`, `wel`, `peg`, `ess`), resolves a
   colleague's vegetation-classification raster
@@ -281,8 +283,8 @@ folder per deployment.
    deployment of this site (step 7 in that section above) --
    `resolve_deployment_file()` errors otherwise.
 2. Add the site to `selected_sites` in
-   `01_calculate_metrics_and_combine.R`.
-3. Run `01_calculate_metrics_and_combine.R`. Writes
+   `02_calculate_metrics_and_combine.R`.
+3. Run `02_calculate_metrics_and_combine.R`. Writes
    `analysis_dir/inundation_metrics.csv` and
    `{site}_inundation_metrics.gpkg`, refreshes
    `inundation_metrics/Data/sites_combined.Rds`, and renders
@@ -291,7 +293,7 @@ folder per deployment.
    placement/metrics; review `hydrology_report.html` for that
    deployment's scatter plots and model table.
 5. (Optional, to add `fill_height` as a second regression predictor)
-   Add the site to the `sites` vector in `03_sink_fill.R` and run it
+   Add the site to the `sites` vector in `01_sink_fill.R` and run it
    -- produces `filled_{ground_source}.tif`/
    `fill_height_{ground_source}.tif` under
    `{site}/hydrology/sink_fill/`, clipped to the site footprint.
@@ -300,18 +302,18 @@ folder per deployment.
    are needed.
 7. If breaching is needed: digitize one straight, single-segment
    line per road/culvert crossing (no multi-segment lines) into
-   `{site}_breaches.gpkg` and rerun `03_sink_fill.R`. If no breaching
+   `{site}_breaches.gpkg` and rerun `01_sink_fill.R`. If no breaching
    is needed, instead save an empty (zero-feature)
    `{site}_breaches.gpkg` at that same path to record the review. See
    [`dev/breach_roads.md`](dev/breach_roads.md).
 8. Once satisfied with the fill-height raster, add the site to
-   `sites_with_fill_height` in `01_calculate_metrics_and_combine.R`
-   and rerun it -- `02_hydrology_regression_and_plots.Rmd` then fits
+   `sites_with_fill_height` in `02_calculate_metrics_and_combine.R`
+   and rerun it -- `03_hydrology_regression_and_plots.Rmd` then fits
    `~Elevation + fill_height` alongside `~Elevation` automatically.
 9. `Model_Coefficients.csv` (the cross-site model table) is only
-   refreshed by rendering `02_hydrology_regression_and_plots.Rmd`
+   refreshed by rendering `03_hydrology_regression_and_plots.Rmd`
    directly with no `site`/`date_deployed` params --
-   `01_calculate_metrics_and_combine.R`'s own per-deployment renders
+   `02_calculate_metrics_and_combine.R`'s own per-deployment renders
    don't trigger that write.
 
 ### `lidar/`
