@@ -18,6 +18,156 @@ reading it in full.
 
 ## 2026-12-28 — branch five-site-hydrology
 
+### Elevation/sink-fill regression revisit: report narrative + rasterPrep post-processing
+
+Two follow-ups after dropping `fill_height` from model selection
+(below):
+
+1. **Report narrative.** Added a "Why Sink-Fill Depth Was Not
+   Retained" markdown section to
+   `03_hydrology_regression_and_plots.Rmd`, between the full per-model
+   table and the "best models" chunk -- written as report prose (not
+   a code comment) for a reader of the rendered report, in the tone
+   of a final deliverable: explains that `fill_height` was tested for
+   every site/metric, was never statistically significant (p 0.12-
+   0.92), and that its nominal AIC "wins" were either marginal or an
+   artifact of a sample-size mismatch (the `ess` case from the
+   previous entry) -- so the elevation-only model was adopted
+   throughout, including the raster predictions.
+
+2. **GIS-ready raster output.** `06_predict_metric_rasters.R` now
+   post-processes both output rasters with `rasterPrep::makeNiceTif()`
+   (LZW compression, internal tiling, overviews, embedded stats)
+   instead of writing the final GeoTIFF directly --
+   `terra::writeRaster()` lands each one at a `tempfile()` path first
+   (`write_nice_tif()`, a small local helper, not extracted to `R/`
+   since nothing else uses it yet -- see `lidar/tuning/
+   veg_height_check.R`'s `evaluate_veg_height()` for the same
+   inline-helper pattern in a workflow script), then `makeNiceTif()`
+   builds the real output from that temp file and the temp file is
+   `unlink()`ed. Hit a real bug partway through: the installed
+   `rasterPrep` (`0.2.0.9003`) added `-stats` to its internal
+   `gdal_translate` call unconditionally, then added it a second time
+   whenever its own `stats` argument was `TRUE` (the default) --
+   GDAL rejects the duplicate flag with `GDAL Error 1: Duplicate
+   argument -stats` / `translate: options error`. Confirmed this with
+   a minimal repro (a synthetic 5x5 raster) before suspecting our own
+   code. This is Ethan's own package, so flagged it to him directly
+   with the repro file's path rather than working around it; he
+   patched and reinstalled it (now `0.2.0.9005`) in the same session.
+   Reran the repro and the full `06_predict_metric_rasters.R` driver
+   against real site data afterward: 20/20 site/response rasters
+   written with no skips, and spot-checked one output via `gdalinfo`
+   to confirm LZW compression, 256x256 tiling, an `.ovr` overview
+   pyramid, and embedded `STATISTICS_*` metadata are all actually
+   present.
+
+Re-rendered `03`, reran `06` end-to-end, reran the full test suite,
+and relinted both changed files after these changes -- all clean
+(only the same pre-existing, untouched-line lint hits in the Rmd
+remain). `README.md`'s `03`/`06` bullets updated to mention the new
+narrative section and the `rasterPrep` post-processing step.
+`dev/workplan.md` gained a new addendum.
+
+### Elevation/sink-fill regression revisit: drop fill_height from model selection and rasters
+
+Follow-up to the significance-column addition just below: after
+adding `Elevation_P`/`Fill_Height_P` p-values to both tables in
+`03_hydrology_regression_and_plots.Rmd`, checked whether
+`fill_height` was worth keeping anywhere it "won" by AIC (2 of 20
+site/response fits: `ess`/`Wet_75_Percentile_Depth` and
+`peg`/`Percentile_95_Depth`). Its own coefficient p-value was never
+below 0.12 across all 20 fits. Digging into the two AIC "wins"
+specifically: `peg`'s is real but marginal (both models fit to the
+same 68 rows; AIC improves by only 0.55, and `peg`'s p=0.12 is close
+to AIC's own implicit ~0.16 threshold for one extra parameter).
+`ess`'s is not a valid comparison at all -- 6 of its 24 rows have
+missing `fill_height`, and `lm()` silently drops those rows for the
+`Elevation + fill_height` formula but not the `Elevation`-only one,
+so the two models being compared by AIC are fit to 18 vs. 24 rows,
+not the same data. Confirmed with a scratch script (fit both formulas
+directly against `sites_combined.Rds`, filtered the same way as
+`model_data`) rather than relying on `nobs()` on the already-saved
+`Best_Models.Rds`, since that only has the winning model per row, not
+both competitors.
+
+Decision: keep `fill_height` in the first table
+(`display_table`/`Model_Coefficients.csv`) for transparency -- it's
+useful to show it was tested -- but stop using it anywhere a single
+model gets picked or used downstream:
+- "best models" chunk: `best_models <- models |> filter(predictors ==
+  "Elevation")`, replacing `group_by(site, response) |>
+  slice_min(AIC, n = 1, with_ties = FALSE)`. Comment rewritten to
+  explain why (the significance + N-mismatch findings above), with a
+  pointer from the "fit models" chunk's AIC comment too (it previously
+  claimed the two `predictors` choices always share the same N, which
+  the `ess` case disproves whenever `fill_height` has missingness).
+- `best_model_summary`/`Best_Model_Summary.csv`: dropped
+  `Fill_Height_P` (always `NA` now, since every retained model is
+  `Elevation`-only).
+- `best_model_objects`/`Best_Models.Rds`: `training_data` trimmed
+  from `select(any_of(c("Elevation", "fill_height")))` to
+  `select(any_of("Elevation"))`.
+- `06_predict_metric_rasters.R`: stopped loading `fill_height_raster`
+  and building a two-layer `predictors` list -- simplifies the script
+  and removes a failure mode where a site missing that raster would
+  get skipped even though its (now `Elevation`-only) prediction never
+  needed it. Updated its header comment and dependency list (no
+  longer depends on `01_sink_fill.R`'s `fill_height_{ground_source}
+  .tif` output, only `filled_{ground_source}.tif`).
+
+Re-rendered `03` and reran `06` end-to-end against the real site data
+after each change (still 20/20 site/response rasters written
+successfully); reran the full test suite (`devtools::test()`, all
+passing); relinted both changed files (`03`'s Rmd and `06`'s R
+script) -- clean except the same pre-existing, untouched-line hits in
+the Rmd noted in the entry below. `README.md`'s `03`/`06` bullets and
+the "Running this for a new site" step 10 updated to match (no more
+"winning model by AIC" language for the second table/raster step).
+`dev/workplan.md` gained a new addendum documenting this.
+
+### Elevation/sink-fill regression revisit: table styling and significance columns
+
+Two follow-up requests against `03_hydrology_regression_and_plots.Rmd`'s
+first table (`display_table`/`Model_Coefficients.csv`), after Phases
+1-3 (below) had already landed:
+
+1. **Grouping and sort order.** Rows within each `Site`/`Response`
+   group are now sorted by `AIC` ascending (best model first), via
+   `arrange(Site, Response, AIC)` (was `arrange(Site, Response,
+   Predictors)`). Added `kableExtra::row_spec()` borders to make the
+   `Site`/`Response` grouping visible in the rendered HTML table: a
+   heavy black `border-bottom` at each `Site` boundary, a lighter gray
+   one at each `Response` boundary within a site. Boundary row indices
+   are computed from adjacent-row comparisons on the already-sorted
+   `display_table` (`site_group_end`/`response_group_end`). This
+   needed `kableExtra`, not previously used anywhere in the repo or
+   listed in `DESCRIPTION` -- installed it, but didn't add it to
+   `DESCRIPTION` since `knitr` (also used directly in this Rmd) isn't
+   listed there either; `Imports`/`Suggests` track what `R/`'s
+   package code needs, not what workflow scripts/`Rmd`s `library()`
+   or call via `::`.
+
+2. **Per-coefficient significance.** Added `Elevation_P`/
+   `Fill_Height_P` columns (each predictor's own `lm()` coefficient
+   p-value, from `summary(model)$coefficients[, "Pr(>|t|)"]`) to both
+   `display_table`/`Model_Coefficients.csv` and `best_model_summary`/
+   `Best_Model_Summary.csv`. Intercept p-value omitted -- not of
+   interest here. `Fill_Height_P` is `NA` for elevation-only models,
+   via the same `bind_rows()`-fills-missing-column pattern already
+   used for the coefficient estimates themselves (see the "fit
+   models" chunk's existing `fill_height` guard). `best_model_summary`
+   gets these for free -- it's a `slice_min()` subset of `models`,
+   which already has the p-value columns by that point, so no
+   separate computation needed there.
+
+Rendered end-to-end against the real `sites_combined.Rds` after each
+change to confirm (5 sites x 4 responses, 40-row
+`Model_Coefficients.csv`); re-linted the Rmd (only pre-existing,
+untouched-line hits remain: `sites.txt` read line 21, its `select()`
+indent line 22, trailing blank line at EOF). `README.md`'s `03`
+bullet updated to mention the new p-value columns.
+
 ### Elevation/sink-fill regression revisit: AIC, best-model summary, raster prediction (Phases 1-3)
 
 Implemented Phases 1-3 of `dev/workplan.md`'s elevation/sink-fill

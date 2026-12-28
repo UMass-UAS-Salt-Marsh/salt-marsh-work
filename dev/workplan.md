@@ -58,6 +58,68 @@ In `03_hydrology_regression_and_plots.Rmd`:
   confirm it works (5 sites x 4 responses, 20 rows in
   `Best_Model_Summary.csv`/`Best_Models.Rds`).
 
+## Addendum — per-coefficient significance (p-values) (done)
+
+Add a significance check to both tables in
+`03_hydrology_regression_and_plots.Rmd`, based on each `lm()`'s own
+coefficient p-values (`summary(model)$coefficients[, "Pr(>|t|)"]`):
+- `display_table` (per-model table): `Elevation_P` next to
+  `Elevation`, `Fill_Height_P` next to `Fill_Height`. Intercept
+  p-value omitted -- not of interest here.
+- `best_model_summary`: same two p-value columns, carried over from
+  `models` (already computed before `slice_min()`, so no extra work).
+- `Elevation_P`/`Fill_Height_P` are `NA` when a model doesn't include
+  that predictor (single-predictor "Elevation"-only models), via the
+  same `bind_rows()`-fills-missing-column pattern already used for
+  the coefficient estimates themselves.
+
+## Addendum — drop fill_height from selection and rasters (done)
+
+`fill_height`'s own coefficient was never significant (p >= 0.12
+across all 20 site/response fits), and where AIC nominally preferred
+adding it, that win was either marginal (`peg`/`Percentile_95_Depth`,
+AIC improves by only 0.55) or not a valid comparison at all
+(`ess`/`Wet_75_Percentile_Depth`: 6 of 24 rows have missing
+`fill_height`, so `lm()` silently fits the two-predictor model to
+only 18 rows -- not the same-N nested comparison the AIC column
+assumes).
+- `display_table`/`Model_Coefficients.csv` (first table): unchanged
+  -- still fits and shows both model families, for transparency.
+- `best_model_summary`/`Best_Model_Summary.csv` (second table): no
+  longer picks the better-by-AIC model; always keeps the
+  `Elevation`-only fit (`filter(predictors == "Elevation")` instead
+  of `slice_min(AIC, ...)`). `Fill_Height_P` column dropped (would
+  always be `NA` now).
+- `Best_Models.Rds`: same -- always the `Elevation`-only model;
+  `training_data` trimmed to just `Elevation` (no longer needs
+  `fill_height`).
+- `06_predict_metric_rasters.R`: no longer loads `fill_height_raster`
+  at all -- simplifies the script and removes a now-pointless failure
+  mode (a site missing that raster would otherwise be skipped even
+  though its prediction never needed it).
+- Re-rendered `03`, reran `06` end-to-end against real data (still 20/20
+  site/response rasters written), reran the full test suite, relinted
+  both changed files -- all clean.
+
+## Addendum — report narrative + GIS-ready raster output (done)
+
+Two small follow-ups:
+- `03_hydrology_regression_and_plots.Rmd` gained a "Why Sink-Fill
+  Depth Was Not Retained" markdown section (report prose, not a code
+  comment) between the per-model table and the "best models" chunk,
+  summarizing the significance/AIC findings above for a reader of the
+  rendered report rather than the code.
+- `06_predict_metric_rasters.R` now runs both output rasters through
+  `rasterPrep::makeNiceTif()` (LZW compression, tiling, overviews,
+  stats) before they land at their final path -- `terra::writeRaster()`
+  writes to a temp file first, since `makeNiceTif()` takes an existing
+  file as `source`, not a `SpatRaster`. Hit a bug in the installed
+  `rasterPrep` (duplicate `-stats` GDAL argument when `stats = TRUE`,
+  the default) -- not our code, flagged to its author (also this
+  project's maintainer) and fixed upstream; re-verified end-to-end
+  (20/20 rasters written, confirmed LZW/tiled/overviews/stats via
+  `gdalinfo`) after the fix landed.
+
 ## Phase 3 — raster prediction per site/metric (done)
 
 For each site/response in `Best_Models.Rds`, predicts that metric
