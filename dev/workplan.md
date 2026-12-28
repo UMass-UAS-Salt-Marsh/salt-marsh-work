@@ -9,7 +9,7 @@ cross-site AIC comparison), use each site's best model to predict a
 raster of each metric (clipped to the site footprint), and write the
 whole thing up in `inundation_metrics/report.md`.
 
-## Phase 0 — renumber so prerequisite order matches
+## Phase 0 — renumber so prerequisite order matches (done, `b6848e5`)
 
 `03_sink_fill.R` (current name) produces
 `fill_height_{ground_source}.tif`, which both
