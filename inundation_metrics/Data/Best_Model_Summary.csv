@@ -1,21 +1,21 @@
-Site Name,Site,Response,Predictors,Adj_R_Squared,R_Squared
-Essex Bay,ess,Median_Time_Inundated,Elevation,0.8588398958530279,0.864977291685505
-Essex Bay,ess,Percentile_95_Depth,Elevation,0.8072456061701195,0.8152770392463645
-Essex Bay,ess,Proportion_Time_Inundated,Elevation,0.9320942475035877,0.9349236538576049
-Essex Bay,ess,Wet_75_Percentile_Depth,Elevation + fill_height,0.9915512805031637,0.9925452475027915
-"Peggotty Beach, Scituate",peg,Median_Time_Inundated,Elevation,0.12434104758324283,0.13741058418647803
-"Peggotty Beach, Scituate",peg,Percentile_95_Depth,Elevation + fill_height,0.6019105996420904,0.613793865324416
-"Peggotty Beach, Scituate",peg,Proportion_Time_Inundated,Elevation,0.07242686152210187,0.08627123672326449
-"Peggotty Beach, Scituate",peg,Wet_75_Percentile_Depth,Elevation,0.18833764212886084,0.20045200567917637
-Red River,rr,Median_Time_Inundated,Elevation,0.7883418535126202,0.7953971250621995
-Red River,rr,Percentile_95_Depth,Elevation,0.8380210838592038,0.8430829249886037
-Red River,rr,Proportion_Time_Inundated,Elevation,0.7930928920414136,0.7995587391651194
-Red River,rr,Wet_75_Percentile_Depth,Elevation,0.9262393375096039,0.9286980262592838
-Wellfleet Bay,wel,Median_Time_Inundated,Elevation,0.6744775441083865,0.6843418609535868
-Wellfleet Bay,wel,Percentile_95_Depth,Elevation,0.7745177355324878,0.7813505314254428
-Wellfleet Bay,wel,Proportion_Time_Inundated,Elevation,0.8370081281423978,0.8419472757744463
-Wellfleet Bay,wel,Wet_75_Percentile_Depth,Elevation,0.9064077757717651,0.9092439037786814
-Westport,wes,Median_Time_Inundated,Elevation,-0.011547393104107018,0.003779082548985372
-Westport,wes,Percentile_95_Depth,Elevation,0.7310320452136807,0.7351073172558977
-Westport,wes,Proportion_Time_Inundated,Elevation,0.223283712821422,0.23505214141503689
-Westport,wes,Wet_75_Percentile_Depth,Elevation,0.5139472390769908,0.5213116748485516
+Site Name,Site,Response,Predictors,Adj_R_Squared,R_Squared,Elevation_P
+Essex Bay,ess,Median_Time_Inundated,Elevation,0.8588398958530279,0.864977291685505,4.886340735184362e-11
+Essex Bay,ess,Percentile_95_Depth,Elevation,0.8072456061701195,0.8152770392463645,6.634937537809278e-10
+Essex Bay,ess,Proportion_Time_Inundated,Elevation,0.9320942475035877,0.9349236538576049,3.838253960932558e-15
+Essex Bay,ess,Wet_75_Percentile_Depth,Elevation,0.9262054335924685,0.9294138930014917,3.769099818595236e-14
+"Peggotty Beach, Scituate",peg,Median_Time_Inundated,Elevation,0.12434104758324283,0.13741058418647803,0.0018596345609162355
+"Peggotty Beach, Scituate",peg,Percentile_95_Depth,Elevation,0.5929663342060272,0.5990414635462357,9.997683551914935e-15
+"Peggotty Beach, Scituate",peg,Proportion_Time_Inundated,Elevation,0.07242686152210187,0.08627123672326449,0.015055000040417151
+"Peggotty Beach, Scituate",peg,Wet_75_Percentile_Depth,Elevation,0.18833764212886084,0.20045200567917637,1.2906217911421634e-4
+Red River,rr,Median_Time_Inundated,Elevation,0.7883418535126202,0.7953971250621995,1.6649041282289744e-11
+Red River,rr,Percentile_95_Depth,Elevation,0.8380210838592038,0.8430829249886037,5.251609325157414e-14
+Red River,rr,Proportion_Time_Inundated,Elevation,0.7930928920414136,0.7995587391651194,2.39270986199312e-12
+Red River,rr,Wet_75_Percentile_Depth,Elevation,0.9262393375096039,0.9286980262592838,3.564212919877319e-18
+Wellfleet Bay,wel,Median_Time_Inundated,Elevation,0.6744775441083865,0.6843418609535868,1.6221555186364145e-9
+Wellfleet Bay,wel,Percentile_95_Depth,Elevation,0.7745177355324878,0.7813505314254428,4.2856472110047665e-12
+Wellfleet Bay,wel,Proportion_Time_Inundated,Elevation,0.8370081281423978,0.8419472757744463,2.300352239621921e-14
+Wellfleet Bay,wel,Wet_75_Percentile_Depth,Elevation,0.9064077757717651,0.9092439037786814,3.100123968520736e-18
+Westport,wes,Median_Time_Inundated,Elevation,-0.011547393104107018,0.003779082548985372,0.6211743283371673
+Westport,wes,Percentile_95_Depth,Elevation,0.7310320452136807,0.7351073172558977,2.032849799884591e-20
+Westport,wes,Proportion_Time_Inundated,Elevation,0.223283712821422,0.23505214141503689,3.215254628614817e-5
+Westport,wes,Wet_75_Percentile_Depth,Elevation,0.5139472390769908,0.5213116748485516,5.3853613623886464e-12

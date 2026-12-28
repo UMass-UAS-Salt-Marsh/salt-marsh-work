@@ -234,14 +234,17 @@ folder per deployment.
   `fill_height` values in the data (i.e. was in `02`'s
   `sites_with_fill_height` allowlist) -- both land in
   `Model_Coefficients.csv` with `Predictors`/`Fill_Height`/`AIC`/
-  `Adj_R_Squared`/`R_Squared` columns. A second chunk picks the
-  better of the two `predictors` choices per site/response by AIC
-  (valid here since both are fit to the exact same data) and writes
-  `Best_Model_Summary.csv` (`Adj_R_Squared`/`R_Squared` only -- no AIC
-  column, since AIC isn't comparable across different sites/
-  responses) plus `Best_Models.Rds` (the winning fitted models
-  themselves, for `06` below). Takes optional `site`/`date_deployed`
-  params (both `NULL` by default); when both are supplied it scopes
+  `Adj_R_Squared`/`R_Squared`/`Elevation_P`/`Fill_Height_P` columns
+  (the latter two are each coefficient's own `lm()` p-value, `NA` for
+  a model that doesn't include that predictor). `fill_height` is kept
+  in this table for transparency, but its own coefficient was never
+  significant anywhere (p >= 0.12 across all 20 site/response fits),
+  so a second chunk always keeps the `Elevation`-only fit -- not the
+  better-by-AIC one -- and writes `Best_Model_Summary.csv`
+  (`Adj_R_Squared`/`R_Squared`/`Elevation_P`) plus `Best_Models.Rds`
+  (those retained `Elevation`-only models, for `06` below). Takes
+  optional `site`/`date_deployed` params (both `NULL` by default);
+  when both are supplied it scopes
   every chunk to that one deployment and skips the `Model_
   Coefficients.csv`/`Best_Model_Summary.csv`/`Best_Models.Rds` writes
   (cross-deployment artifacts) -- see
@@ -271,16 +274,21 @@ folder per deployment.
   also exported as standalone PNGs alongside the HTML report.
 * `06_predict_metric_rasters.R` — for each site/response in
   `Best_Models.Rds` (`03`'s output), predicts that metric across the
-  whole site from its winning model (`predict_metric_raster()`,
-  `ground_source = "usgs"` hardcoded) and writes a companion raster
-  flagging cells whose `Elevation`/`fill_height` falls outside the
-  range any logger at that site actually sampled
+  whole site from its retained `Elevation`-only model
+  (`predict_metric_raster()`, `ground_source = "usgs"` hardcoded) and
+  writes a companion raster flagging cells whose `Elevation` falls
+  outside the range any logger at that site actually sampled
   (`flag_extrapolated_cells()`) -- predictions well past the
   training data's range aren't trustworthy, especially for metrics
   that are naturally bounded (e.g. `Proportion_Time_Inundated` in
   `[0, 1]`) but aren't clamped to that range here. Both rasters are
-  clipped to the site footprint (`crop_to_footprint()`) and written
-  to `predicted_{metric}_{ground_source}.tif`/
+  clipped to the site footprint (`crop_to_footprint()`), then run
+  through `rasterPrep::makeNiceTif()` (LZW compression, internal
+  tiling, overviews, stats) so they're ready to view in GIS software
+  -- `terra::writeRaster()` lands each one at a temp path first, since
+  `makeNiceTif()` reformats an existing file rather than taking a
+  `SpatRaster` directly -- and written to
+  `predicted_{metric}_{ground_source}.tif`/
   `extrapolated_{metric}_{ground_source}.tif` under `metric_dir`
   (`inundation_metrics/paths.yml`) -- a sibling of `sink_fill_dir`,
   not nested under it, since these are a distinct derived product. A
@@ -346,9 +354,9 @@ folder per deployment.
    `date_deployed` params -- `02_calculate_metrics_and_combine.R`'s
    own per-deployment renders don't trigger those writes.
 10. Run `06_predict_metric_rasters.R` to predict each of the 4
-    metrics across the site from `Best_Models.Rds`'s winning model
-    and write the companion extrapolation-flag raster -- see `06`'s
-    bullet above.
+    metrics across the site from `Best_Models.Rds`'s retained
+    `Elevation`-only model and write the companion extrapolation-flag
+    raster -- see `06`'s bullet above.
 11. Assess `predicted_{metric}_usgs.tif` and
     `extrapolated_{metric}_usgs.tif` together in QGIS: large
     extrapolated areas (flag `== 1`) mean the prediction there isn't

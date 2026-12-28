@@ -150,7 +150,7 @@ models$response <- as.character(models$formula) |>
 # FALSE keep each fitted object lean (no stored model frame/design
 # matrix/response vector) -- safe here since every predictor is
 # numeric, so predict() never needs the original frame to re-derive
-# factor levels. Matters because the winning models get persisted to
+# factor levels. Matters because the retained models get persisted to
 # Best_Models.Rds below for 06_predict_metric_rasters.R.
 for (i in seq_len(nrow(models))) {
    site_data <- model_data |>
@@ -176,11 +176,35 @@ if (!"fill_height" %in% names(models)) {
    models$fill_height <- NA_real_
 }
 
+# Per-coefficient significance (p-values) for Elevation and
+# fill_height, suffixed "_p" so they don't collide with the
+# coefficient-estimate columns above. Intercept p-value omitted --
+# not of interest here. Same bind_rows()-fills-missing-column
+# behavior as the coefficients themselves: elevation-only models
+# leave fill_height_p as NA below rather than erroring.
+pvalues <- dplyr::bind_rows(lapply(models$model, function(m) {
+   p <- summary(m)$coefficients[, "Pr(>|t|)"]
+   p <- p[names(p) %in% c("Elevation", "fill_height")]
+   names(p) <- paste0(names(p), "_p")
+   as.list(p)
+}))
+models <- cbind(models, pvalues)
+
+if (!"fill_height_p" %in% names(models)) {
+   models$fill_height_p <- NA_real_
+}
+
 # Add AIC and R-squared (adjusted and raw). AIC is only meaningful
-# for comparing models fit to the *same* response data -- valid
-# within one site/response (the two `predictors` choices share the
-# same fixed Type filter and site, so same N), not across sites or
-# responses (different N) -- see the "best models" chunk below.
+# for comparing models fit to the *same* response data -- not across
+# sites or responses (different N), and, within one site/response,
+# only when both `predictors` choices are fit to the same rows: a
+# site with missing `fill_height` values breaks that, since lm()
+# silently drops those rows from the `Elevation + fill_height` fit
+# but not the `Elevation`-only one (see `ess`/
+# `Wet_75_Percentile_Depth` in dev/worklog.md). `fill_height`'s own
+# coefficient was never significant anywhere (p >= 0.12 across all 20
+# fits) -- shown here for transparency, but not used to pick a model;
+# the "best models" chunk below always keeps the Elevation-only fit.
 models$AIC <- sapply(models$model, FUN = AIC)
 models$Adj_R_Squared <- sapply(models$model,
                                FUN = function(x) summary(x)$adj.r.squared)
@@ -194,8 +218,9 @@ display_table <- models |>
    select(`Site Name` = site_name, Site = "site",
           Response = response, Predictors = predictors, AIC,
           Adj_R_Squared, R_Squared, Intercept = "(Intercept)",
-          Elevation, Fill_Height = fill_height) |>
-   arrange(Site, Response, Predictors)
+          Elevation, Elevation_P = "Elevation_p",
+          Fill_Height = fill_height, Fill_Height_P = "fill_height_p") |>
+   arrange(Site, Response, AIC)
 
 setwd(here::here())
 
@@ -206,28 +231,70 @@ if (!single_deployment) {
                     "inundation_metrics/Data/Model_Coefficients.csv")
 }
 
-knitr::kable(display_table)
+# Heavier borders mark where Site changes (between-site groups) and,
+# within a site, where Response changes (between-metric groups) --
+# row_spec() puts the border on the *last* row of each group via
+# border-bottom, so the line sits at the group boundary.
+n_rows <- nrow(display_table)
+site_changed <- display_table$Site[-1] != display_table$Site[-n_rows]
+response <- display_table$Response
+response_changed <- response[-1] != response[-n_rows]
+site_group_end <- which(site_changed)
+response_group_end <- setdiff(which(response_changed | site_changed),
+                              site_group_end)
+
+knitr::kable(display_table, format = "html") |>
+   kableExtra::row_spec(response_group_end,
+                        extra_css = "border-bottom: 2px solid #999;") |>
+   kableExtra::row_spec(site_group_end,
+                        extra_css = "border-bottom: 4px solid black;")
 
 ```
 
+## Why Sink-Fill Depth Was Not Retained
+
+For each metric and site, two candidate models were evaluated: one
+using ground elevation alone, and one adding sink-fill depth (the
+correction applied to the ground surface at low-lying, poorly-drained
+locations) as a second predictor. The table above reports both for
+every site and metric where sink-fill data were available.
+
+Across all 20 site-by-metric fits that included it, sink-fill depth
+was not a statistically significant predictor (p-values ranged from
+0.12 to 0.92). In the handful of cases where adding it nominally
+improved the Akaike Information Criterion (AIC), the improvement was
+either marginal or driven by a mismatch in sample size between the
+two candidate models rather than by sink-fill depth explaining
+additional variation in the data.
+
+On this basis, the elevation-only model was adopted as the final
+model for every site and metric, including the raster predictions
+presented later in this report. Sink-fill depth is retained in the
+table above for completeness, but it does not factor into the
+selected models or any downstream result.
+
 ```{r best models, echo = FALSE}
 
-# Best model per site/response, by AIC. Valid here because, for a
-# given site/response, the competing `predictors` choices
-# (`Elevation` vs `Elevation + fill_height`) are fit to the exact
-# same data (same fixed Type filter, same site, same response) --
-# nested models, same N. Not shown: an AIC column in the summary
-# table below -- across different sites/responses the data differs
-# (different N, different response), so those AIC values wouldn't be
-# comparable the way they are within one site/response here.
+# Always use the Elevation-only model here, not AIC. The full table
+# above shows `fill_height` was tested everywhere it was available,
+# but its own coefficient was never significant (p >= 0.12 across all
+# 20 site/response fits) -- and where AIC nominally preferred adding
+# it, that win was either marginal (e.g. `peg`/`Percentile_95_Depth`,
+# AIC improves by only 0.55) or not a valid comparison at all (e.g.
+# `ess`/`Wet_75_Percentile_Depth`, where rows with missing
+# `fill_height` get silently dropped by `lm()`, so the two models are
+# fit to different N -- not the nested/same-data comparison the
+# "fit models" chunk's AIC comment assumes). So `fill_height` stays
+# in the full per-model table above for transparency, but isn't
+# retained here or used for the raster predictions in
+# `06_predict_metric_rasters.R`.
 best_models <- models |>
-   group_by(site, response) |>
-   slice_min(AIC, n = 1, with_ties = FALSE) |>
-   ungroup()
+   filter(predictors == "Elevation")
 
 best_model_summary <- best_models |>
    select(`Site Name` = site_name, Site = "site", Response = response,
-          Predictors = predictors, Adj_R_Squared, R_Squared) |>
+          Predictors = predictors, Adj_R_Squared, R_Squared,
+          Elevation_P = "Elevation_p") |>
    arrange(Site, Response)
 
 # Each knitr chunk resets the working directory to the Rmd's own
@@ -240,8 +307,8 @@ if (!single_deployment) {
    readr::write_csv(best_model_summary,
                     "inundation_metrics/Data/Best_Model_Summary.csv")
 
-   # Persisted for 06_predict_metric_rasters.R: the winning fitted
-   # model plus the exact (Elevation, fill_height) values it was
+   # Persisted for 06_predict_metric_rasters.R: the retained
+   # Elevation-only model plus the exact Elevation values it was
    # trained on for that site -- the latter lets
    # flag_extrapolated_cells() mark raster cells whose predictor
    # values fall outside what any logger there actually sampled.
@@ -250,7 +317,7 @@ if (!single_deployment) {
       mutate(training_data = list(
          model_data |>
             filter(Site == site) |>
-            select(any_of(c("Elevation", "fill_height")))
+            select(any_of("Elevation"))
       )) |>
       ungroup() |>
       select(site, response, predictors, model, training_data)

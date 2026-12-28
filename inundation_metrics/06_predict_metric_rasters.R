@@ -5,12 +5,16 @@
 # For each site and each of the four metrics retained in
 # 03_hydrology_regression_and_plots.Rmd's regression (see
 # dev/workplan.md's elevation/sink-fill regression revisit), predicts
-# that metric across the whole site from its winning model
-# (predict_metric_raster()), and writes a companion raster flagging
-# where the prediction extrapolates beyond the elevation/fill_height
+# that metric across the whole site from its retained Elevation-only
+# model (predict_metric_raster()) -- fill_height was tested but never
+# reached significance, so it's dropped here even though 03's full
+# per-model table still shows it -- and writes a companion raster
+# flagging where the prediction extrapolates beyond the elevation
 # range any logger at that site actually sampled
 # (flag_extrapolated_cells()). Both rasters are clipped to the site
-# footprint and written under `metric_dir` (inundation_metrics/
+# footprint, then run through rasterPrep::makeNiceTif() (LZW
+# compression, stats, overviews) so they're ready to view in GIS
+# software, and written under `metric_dir` (inundation_metrics/
 # paths.yml): `predicted_{metric}_{ground_source}.tif` and
 # `extrapolated_{metric}_{ground_source}.tif`.
 #
@@ -18,9 +22,8 @@
 #   - 03_hydrology_regression_and_plots.Rmd having been rendered in
 #     full-combine mode (no site/date_deployed params), which writes
 #     the `Best_Models.Rds` cache under `inundation_metrics/Data/`.
-#   - 01_sink_fill.R having produced filled_{ground_source}.tif/
-#     fill_height_{ground_source}.tif for each site, for the same
-#     `ground_source` set below.
+#   - 01_sink_fill.R having produced filled_{ground_source}.tif for
+#     each site, for the same `ground_source` set below.
 #
 # A site whose footprint or sink-fill rasters aren't resolvable is
 # skipped with a message rather than failing the whole run, matching
@@ -37,6 +40,19 @@ pathtools::set_path_scheme("inundation_metrics/paths.yml")
 
 ground_source <- "usgs"
 
+# Writes `raster` through a temp GeoTIFF first, then
+# rasterPrep::makeNiceTif() to build the final, GIS-ready copy at
+# `path` (LZW compression, stats, internal tiling, overviews) --
+# makeNiceTif() reformats an existing file, it doesn't take a
+# SpatRaster directly, so terra::writeRaster() has to land somewhere
+# first.
+write_nice_tif <- function(raster, path) {
+   tmp <- tempfile(fileext = ".tif")
+   terra::writeRaster(raster, tmp, overwrite = TRUE)
+   rasterPrep::makeNiceTif(tmp, path, overwrite = TRUE)
+   unlink(tmp)
+}
+
 best_models <- readr::read_rds("inundation_metrics/Data/Best_Models.Rds")
 
 for (i in seq_len(nrow(best_models))) {
@@ -51,10 +67,7 @@ for (i in seq_len(nrow(best_models))) {
       elevation <- terra::rast(pathtools::get_path(
          "filled_ground_raster", site = site, ground_source = ground_source
       ))
-      fill_height <- terra::rast(pathtools::get_path(
-         "fill_height_raster", site = site, ground_source = ground_source
-      ))
-      predictors <- list(Elevation = elevation, fill_height = fill_height)
+      predictors <- list(Elevation = elevation)
 
       footprint <- pathtools::with_path_scheme("lidar/paths.yml", {
          pathtools::get_path("site_footprint", site = site)
@@ -75,8 +88,8 @@ for (i in seq_len(nrow(best_models))) {
 
       dir.create(dirname(predicted_path), recursive = TRUE,
                  showWarnings = FALSE)
-      terra::writeRaster(predicted, predicted_path, overwrite = TRUE)
-      terra::writeRaster(flagged, flag_path, overwrite = TRUE)
+      write_nice_tif(predicted, predicted_path)
+      write_nice_tif(flagged, flag_path)
 
       TRUE
 
