@@ -11,139 +11,107 @@ whole thing up in `inundation_metrics/report.md`.
 
 ## Phase 0 — renumber so prerequisite order matches (done, `b6848e5`)
 
-`03_sink_fill.R` (current name) produces
-`fill_height_{ground_source}.tif`, which both
-`01_calculate_metrics_and_combine.R` (samples it onto loggers, lines
-~81-99) and `02_hydrology_regression_and_plots.Rmd` (fits it as an
-optional second predictor) consume — so sink-fill is a prerequisite
-of both, not a successor. Renumber so file order matches run order:
+`03_sink_fill.R` (old name) produced `fill_height_{ground_source}.tif`,
+which both the metrics-combine driver and the regression report
+consume, so it needed to run first. Renumbered: `03_sink_fill.R` ->
+`01_sink_fill.R`, `01_calculate_metrics_and_combine.R` ->
+`02_calculate_metrics_and_combine.R`,
+`02_hydrology_regression_and_plots.{Rmd,html}` ->
+`03_hydrology_regression_and_plots.{Rmd,html}`. All internal
+references updated (`README.md`, `dev/breach_roads.md`,
+`dev/make_qgis_project.md`, `dev/pending.md`, two roxygen docs);
+`dev/worklog.md`'s historical entries deliberately left alone.
 
-- `inundation_metrics/03_sink_fill.R` → `inundation_metrics/
-  01_sink_fill.R`
-- `inundation_metrics/01_calculate_metrics_and_combine.R` →
-  `inundation_metrics/02_calculate_metrics_and_combine.R`
-- `inundation_metrics/02_hydrology_regression_and_plots.{Rmd,html}` →
-  `inundation_metrics/03_hydrology_regression_and_plots.{Rmd,html}`
-  (and the existing `...-pre-recalibation.html` sibling alongside it)
-- `04_sample_vegetation_class.R` and `05_vegetation_metrics_report.*`
-  are unaffected (already after all three).
+## Phase 1 & 2 — AIC, fixed type filter, best-model summary (done)
 
-Files that reference the old names and need updating:
-- `inundation_metrics/02_calculate_metrics_and_combine.R` (post-
-  rename) — hardcoded `rmarkdown::render("inundation_metrics/
-  02_hydrology_regression_and_plots.Rmd", ...)` path (line ~129) needs
-  to point at the renamed `03_hydrology_regression_and_plots.Rmd`.
-- `README.md` — several mentions in the `inundation_metrics/`
-  structure section and numbered workflow steps.
-- `dev/breach_roads.md`, `dev/make_qgis_project.md`, `dev/pending.md`
-  — mentions of `03_sink_fill.R` (→ `01_sink_fill.R`) and
-  `01_calculate_metrics_and_combine.R` (→
-  `02_calculate_metrics_and_combine.R`).
-- `dev/worklog.md` is **not** touched — it's a historical log; past
-  entries correctly describe what the files were named at the time.
+In `03_hydrology_regression_and_plots.Rmd`:
+- Three early scatter-plot chunks and the "fit models" chunk all now
+  use one fixed logger-type filter throughout: `!Type %in%
+  c("Creek", "Pond", "Ditch")` (matches `05_vegetation_metrics_
+  report.Rmd`'s filter). Replaces the old per-response `"Plat"`/
+  `"Plat,Edge"` ad hoc filters on the scatter plots and the
+  three-way `type` grid (`Plat`/`Plat,Edge`/`Plat,Edge,Ditch`) on the
+  model table -- comparing the latter by AIC wasn't valid anyway
+  (different N per `type`, not nested models). Scatter plots keep
+  their `aes(color = Type)` mapping.
+- Response set expanded from 3 to the same 4 metrics the veg-class
+  regression retains: `Proportion_Time_Inundated`,
+  `Median_Time_Inundated`, `Wet_75_Percentile_Depth`,
+  `Percentile_95_Depth`.
+- `models` table gained `AIC`, `Adj_R_Squared`, `R_Squared` columns
+  (written to `Model_Coefficients.csv`).
+- New "best models" chunk: per site/response, picks the better of
+  the two `predictors` choices (`Elevation` vs. `Elevation +
+  fill_height`) by AIC -- valid here since both are fit to the exact
+  same data (fixed type filter, same site/response). Writes
+  `Best_Model_Summary.csv` (`Adj_R_Squared`/`R_Squared` only, no AIC
+  column -- not comparable across different sites/responses) and
+  `Best_Models.Rds` (winning `lm` objects, fit with `model = FALSE,
+  x = FALSE, y = FALSE` to stay lean, plus each site's training
+  `Elevation`/`fill_height` values for Phase 3's extrapolation
+  flagging).
+- Both new chunk's writes are guarded by `!single_deployment`, same
+  as the existing `Model_Coefficients.csv` write, and need their own
+  `setwd(here::here())` (each knitr chunk resets the working
+  directory to the Rmd's own folder).
+- Rendered end-to-end against the real `sites_combined.Rds` to
+  confirm it works (5 sites x 4 responses, 20 rows in
+  `Best_Model_Summary.csv`/`Best_Models.Rds`).
 
-## Phase 1 — add AIC to the per-model table
+## Phase 3 — raster prediction per site/metric (done)
 
-In `03_hydrology_regression_and_plots.Rmd`'s "fit models" chunk:
-add an `AIC` column (via `AIC(m)` alongside the existing
-`Adj_R_Squared` column) to `models`/`display_table` and to the
-written `Model_Coefficients.csv`.
+For each site/response in `Best_Models.Rds`, predicts that metric
+across the whole site from its winning model, clipped to the site
+footprint, plus a companion extrapolation-flag raster.
 
-## Phase 2 — per-site best-model summary table
-
-**Resolved:** drop the three-way `type` exploration (`Plat`,
-`Plat,Edge`, `Plat,Edge,Ditch`) from this revisit. Fix a single
-logger-type filter per response, matching the one already used in the
-veg-class regression (`05_vegetation_metrics_report.Rmd`): `!Type %in%
-c("Creek", "Pond", "Ditch")` (keeps everything else, same filter for
-every response/site). With `type` fixed, comparing `predictors`
-(`Elevation` vs `Elevation + fill_height`) by AIC within a given
-site/response is valid (same data, nested models).
-
-**Resolved:** expand the response set to the four metrics already
-retained in the veg-class regression —
-`Proportion_Time_Inundated`, `Median_Time_Inundated`,
-`Wet_75_Percentile_Depth`, `Percentile_95_Depth` — replacing `03`'s
-current three (drops the `type` grid entirely, so this is a
-simplification of the "fit models" chunk, not just an addition).
-
-- Build a summary table: one row per site × response, showing the
-  winning `predictors`, `Adj_R_Squared` (and raw R2), with **no AIC
-  column** in this table — AIC values aren't comparable across sites
-  with different N, so the table is scoped to "which model won, and
-  how well did it fit" rather than ranking sites against each other.
-- Save it as `inundation_metrics/Data/Best_Model_Summary.csv`.
-- Persist the winning fitted `lm` objects themselves (not just
-  coefficients) to an `.Rds`, keyed by site/response — Phase 3 needs
-  the actual model objects for `terra::predict()`, not just the
-  coefficient table.
-- **Open question:** the three early exploratory scatter-plot chunks
-  (above the "fit models" chunk) still use ad hoc per-response type
-  filters (`"Plat"`, `"Plat,Edge"`) left over from before this
-  revisit. Leaving them as-is (out of scope -- this revisit only
-  touches the model table/summary/prediction, not the scatter plots)
-  unless you'd rather make them consistent with the new fixed filter
-  too.
-
-## Phase 3 — raster prediction per site/metric
-
-For each site and each metric, use that site's winning model
-(Phase 2) to predict a raster surface, clipped to the site footprint.
-
-- Predictor rasters: `filled_usgs.tif` (as "Elevation") and, where
-  the winning model uses it, `fill_height_usgs.tif` — both already
-  produced by `01_sink_fill.R` (post-renumber), `ground_source =
-  "usgs"` (resolved — matches the default already in `01_sink_fill.R`
-  and in `02_calculate_metrics_and_combine.R`'s fill_height sampling).
-- Stack the predictor raster(s), rename layers to match the model's
-  term names (`Elevation`, `fill_height`), and run `terra::predict()`
-  against the saved `lm` object.
-- Clip to the site footprint the same way `01_sink_fill.R` already
-  does (`crop_to_footprint()`, `lidar/paths.yml`'s `site_footprint`).
-- **Resolved — output location:** a new sibling directory to
-  `sink_fill_dir`, not nested under it (these are a distinct derived
-  product -- model predictions -- not another sink-fill output). Added
-  to `paths.yml`:
+- **Resolved — extrapolation:** output two rasters per site/metric,
+  not one. `predicted_{metric}_{ground_source}.tif`: the full
+  extrapolated prediction everywhere inside the footprint, not
+  masked or clamped to a metric's valid range (e.g. `[0, 1]` for a
+  proportion) even where that means an out-of-range value.
+  `extrapolated_{metric}_{ground_source}.tif`: `1` where any
+  predictor at that cell falls outside the `[min, max]` range
+  observed at that site's loggers, `0` where it doesn't, `NA` outside
+  the footprint -- lets the two be assessed together (e.g. in QGIS)
+  rather than silently masking or clamping the predictions.
+- **Resolved — output location:** `paths.yml` gained:
   - `metric_dir`: `{@sites_data_root}/{site}/hydrology/metrics`
   - `predicted_metric_raster`: `{@metric_dir}/predicted_{metric}_
     {ground_source}.tif`
-  - `metric` added as a new free-form (unenumerated) parameter,
-    matching `ground_source`'s style.
-- New driver script `inundation_metrics/06_predict_metric_rasters.R`
-  (keeps the existing numbering scheme, since it depends on both `02`
-  and `03`/their outputs and runs after `04`/`05` in the sense of
-  "final step", though it doesn't depend on `04`/`05` directly —
-  confirm numbering is fine, or whether it should slot in earlier).
-- Extract the reusable prediction logic into `R/` (one function per
-  file, per `CLAUDE.md`'s convention) rather than leaving it inline in
-  the driver — e.g. `R/predict_metric_raster.R` — with a test.
-- **Open question — extrapolation:** several retained metrics are
-  bounded (e.g. `Proportion_Time_Inundated` in `[0, 1]`), but a linear
-  model predicted across the *entire* site raster will extrapolate
-  well beyond the elevation/fill_height range any logger actually
-  sampled, and can produce values outside that bound (negative
-  proportions, depths, etc.). Options: (a) predict everywhere and
-  leave it, noting the caveat in the report; (b) mask/NA out pixels
-  outside the convex hull or simple min/max range of the predictors
-  observed at that site's loggers before predicting there; (c) clip
-  the predicted values themselves to each metric's valid range
-  (e.g. `pmax(0, pmin(1, x))` for a proportion) without masking the
-  extent. (b) is more defensible statistically (visibly shows where
-  the model is extrapolating rather than silently producing a
-  plausible-looking but unsupported number); (c) is simpler but can
-  paper over bad predictions. Need a decision before implementing.
-- **Open question — model-object persistence:** `lm` objects retain
-  their model frame/call environment by default, which would
-  duplicate the (filtered) input data inside `Best_Models.Rds`
-  unnecessarily. Plan to fit with `model = FALSE, x = FALSE, y =
-  FALSE` to keep the saved object lean — safe here since all
-  predictors are numeric (no factor levels that `predict()` would
-  need the original frame to re-derive). Flagging as an
-  implementation note, not a decision needed from you.
+  - `extrapolation_flag_raster`: `{@metric_dir}/extrapolated_
+    {metric}_{ground_source}.tif`
+  - `metric` added as a new free-form (unenumerated) parameter.
+- New `R/` functions (one per file, each with a roxygen doc and a
+  `tests/testthat/test-*.R`):
+  - `predictor_raster_stack(model, predictors)`: resolves/stacks only
+    the raster layers a model's formula actually uses, named to
+    match.
+  - `predict_metric_raster(model, predictors, footprint)`: builds the
+    stack, `terra::predict()`s, clips to `footprint`.
+  - `flag_extrapolated_cells(model, predictors, training_data,
+    footprint)`: `1`/`0`/`NA` extrapolation flag per cell, described
+    above.
+- New driver `inundation_metrics/06_predict_metric_rasters.R`: loops
+  `Best_Models.Rds`'s 20 rows, `ground_source = "usgs"` hardcoded,
+  skips a site with a message (not a hard failure) if its footprint
+  or sink-fill rasters aren't resolvable -- matching `01_sink_fill.
+  R`'s pattern.
+- Ran end-to-end against the real site rasters: all 20 site/metric
+  combinations wrote successfully. Spot-checked `rr`/
+  `Proportion_Time_Inundated`: predicted values do range outside
+  `[0, 1]` (confirming the extrapolation concern was real), ~31% of
+  in-footprint cells flagged as extrapolated, and a small number of
+  out-of-`[0,1]` predictions fall *inside* the flagged-safe range too
+  -- expected, since the flag is a per-predictor marginal range, not
+  a guarantee the model's output stays in bounds even in-sample;
+  worth a caveat in the Phase 4 write-up.
+- `README.md` updated: `03`'s bullet (new columns/chunks/fixed
+  filter), new `06` bullet, and two new numbered steps (10-11) in
+  "Running this for a new site".
 
-## Phase 4 — write-up in `inundation_metrics/report.md`
+## Phase 4 — write-up in `inundation_metrics/report.md` (not started)
 
-`report.md` already exists (currently uncommitted) with placeholder
+`report.md` already exists (committed, rough draft) with placeholder
 bullets. Fill in the "Regression against elevation and ponding"
 section:
 - Narrative description of the two model families and the AIC-based
@@ -152,7 +120,10 @@ section:
   (Phase 2) — probably the summary table in the main text, with the
   full per-model table as a reference/appendix.
 - Description of the raster-prediction step (Phase 3): what's
-  predicted, from which rasters, clipped how.
+  predicted, from which rasters, clipped how, and the extrapolation-
+  flag caveat noted above (out-of-bounds predictions can occur even
+  in non-flagged cells, since the flag only checks each predictor's
+  marginal range).
 - Predicted-metric raster maps will be embedded as figures (resolved
   — yes, embed them); exact layout/selection of maps to defer and
   decide when actually drafting the report text.

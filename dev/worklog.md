@@ -18,6 +18,126 @@ reading it in full.
 
 ## 2026-12-28 — branch five-site-hydrology
 
+### Elevation/sink-fill regression revisit: AIC, best-model summary, raster prediction (Phases 1-3)
+
+Implemented Phases 1-3 of `dev/workplan.md`'s elevation/sink-fill
+regression revisit (Phase 0, the script renumbering, landed earlier
+today). Two decisions came in mid-session, answered by the user
+directly rather than via the earlier open questions I'd written into
+the plan: raster output location (`{@metric_dir}/predicted_{metric}_
+{ground_source}.tif`, `metric_dir` = `sites/<site>/hydrology/
+metrics/`) and extrapolation handling (write two files: the full
+extrapolated prediction, and a separate `0`/`1`/`NA` extrapolation-
+flag raster, rather than masking or clamping the predictions
+themselves). Also asked to fix the exploratory scatter plots to use
+a consistent `Type` filter while at it, keeping their existing
+`color = Type` mappings.
+
+**`inundation_metrics/03_hydrology_regression_and_plots.Rmd`:**
+- The three early scatter-plot chunks (previously ad hoc `"Plat"`/
+  `"Plat,Edge"`/`!= "Pond"` filters, one with no color mapping at
+  all) now all use the same filter as the model-fitting chunk below
+  and as `05_vegetation_metrics_report.Rmd`: `!Type %in% c("Creek",
+  "Pond", "Ditch")`. Kept each chunk's existing `aes(color = Type)`
+  (or lack of it, for the first chunk) rather than adding color
+  where it wasn't already there. Dropped stale ", Platform" wording
+  from titles now that the filter is broader. Note: the first two
+  "Proportion of Time Inundated" chunks are now functionally
+  identical except for their title -- pre-existing duplication (they
+  used different ad hoc filters before), not something I collapsed,
+  since only the filter inconsistency was asked to be fixed.
+- "fit models" chunk rewritten: dropped the three-way `type` grid
+  (`Plat`/`Plat,Edge`/`Plat,Edge,Ditch`) entirely in favor of the one
+  fixed filter above -- comparing across the old `type` grid by AIC
+  was never valid anyway (different N, not nested models). Response
+  set expanded from 3 to the same 4 metrics
+  `05_vegetation_metrics_report.Rmd` retains
+  (`Proportion_Time_Inundated`, `Median_Time_Inundated`,
+  `Wet_75_Percentile_Depth`, `Percentile_95_Depth`). Added `AIC`,
+  `Adj_R_Squared`, `R_Squared` columns to `models`/
+  `Model_Coefficients.csv`. Models now fit with `lm(..., model =
+  FALSE, x = FALSE, y = FALSE)` to keep the fitted objects lean (no
+  stored model frame/design matrix) since every predictor is purely
+  numeric.
+- New "best models" chunk: per site/response, picks the better of
+  `Elevation` vs. `Elevation + fill_height` by AIC (valid here --
+  same data, nested models) and writes `Best_Model_Summary.csv`
+  (`Adj_R_Squared`/`R_Squared` only, deliberately no AIC column,
+  since AIC isn't comparable across different sites/responses) and
+  `Best_Models.Rds` (the winning fitted models plus each site's
+  training `Elevation`/`fill_height` values, for the raster-
+  prediction step). Needed its own `setwd(here::here())` -- each
+  knitr chunk resets the working directory back to the Rmd's own
+  folder, not the project root, a gotcha already called out in
+  `dev/workplan.md`'s "project-rmd-chunk-cwd-reset" note but easy to
+  forget when adding a *new* chunk (the existing "fit models" chunk
+  already had its own `setwd()`, which doesn't carry over).
+  Both new writes guarded by `!single_deployment`, matching
+  `Model_Coefficients.csv`'s existing guard.
+- Rendered end-to-end against the real `sites_combined.Rds`:
+  `Best_Model_Summary.csv`/`Best_Models.Rds` both come out with the
+  expected 20 rows (5 sites x 4 responses); `Best_Models.Rds` is
+  ~449 KB.
+
+**New `R/` functions** (one per file, roxygen docs, each with a
+`tests/testthat/test-*.R` using small synthetic rasters in the
+`crs = "local"` style `test-crop_to_footprint.R` already uses):
+`predictor_raster_stack()` (resolves/names only the raster layers a
+model's formula actually uses -- shared by the two below),
+`predict_metric_raster()` (builds the stack, `terra::predict()`s,
+clips to the site footprint via the existing `crop_to_footprint()`),
+`flag_extrapolated_cells()` (flags a cell `1` if any of its
+predictors falls outside the `[min, max]` range observed in the
+model's training data, `0` otherwise, `NA` outside the footprint).
+Caught two bugs in my own first draft of the `flag_extrapolated_
+cells()` tests before committing: an expected-vector I'd transposed
+relative to my own test comment, and a test that silently reported
+as "empty" (zero expectations ran) because its only assertion was
+inside an `if (!is.na(corner_cell))` guard and the chosen geometry
+(a rectangular footprint matching its own bounding box) meant that
+guard's condition was always false after `crop_to_footprint()`
+cropped the raster down to the footprint's extent -- switched to a
+triangular footprint so a masked-but-in-extent cell actually exists,
+and asserted unconditionally.
+
+**New driver `inundation_metrics/06_predict_metric_rasters.R`**:
+loops `Best_Models.Rds`'s rows, `ground_source = "usgs"` hardcoded,
+loads `filled_usgs.tif`/`fill_height_usgs.tif` and the site footprint
+(`lidar/paths.yml`, same `with_path_scheme()` pattern `01_sink_fill.
+R` uses), predicts + flags, writes both under the new `metric_dir`
+paths, and skips a site with a message (not a hard failure) if
+anything's unresolvable -- matching `01_sink_fill.R`'s pattern. Ran
+it against the real data: all 20 site/response combinations wrote
+successfully. Spot-checked `rr`/`Proportion_Time_Inundated`:
+predicted values do range outside `[0, 1]` (confirms the
+extrapolation concern raised earlier was a real, not hypothetical,
+issue), ~31% of in-footprint cells flagged as extrapolated, and
+22,940 cells have an out-of-`[0, 1]` prediction *without* being
+flagged -- expected, since the flag only checks each predictor's
+marginal range independently, not a true joint prediction interval,
+so it can't catch every case where the fitted line's output drifts
+outside a metric's valid range even inside the "trusted" box. Noted
+as a caveat to carry into the Phase 4 report write-up.
+
+`paths.yml`: added `metric_dir`, `predicted_metric_raster`,
+`extrapolation_flag_raster` (all three described above), plus a new
+free-form `metric` parameter.
+
+`README.md`: rewrote `03`'s bullet for the new columns/chunks/fixed
+filter and the response-set change; added a `06` bullet (placed
+after `05`, in file-number order, not immediately after `03` where I
+first drafted it); added two new numbered steps (10-11) to "Running
+this for a new site" covering `06` and assessing the prediction/flag
+raster pair together in QGIS.
+
+Ran `lintr::lint()` on every changed/new `.R` file (clean after two
+small indentation fixes and rewording one comment that
+`commented_code_linter` false-positived on) and `devtools::test()`
+for the full suite (all passing, including the three new test files
+after the fixes above). `dev/workplan.md` updated to mark Phases 1-3
+done with implementation notes; Phase 4 (the report write-up) is the
+only phase still open.
+
 ### Elevation/sink-fill regression revisit: workplan + renumbering (Phase 0)
 
 Started a new workplan (replacing the vegetation-class one, which was
