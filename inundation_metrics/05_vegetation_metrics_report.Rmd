@@ -22,8 +22,15 @@ data <- readr::read_rds(
 # aren't of interest here. The saved dataset keeps these rows; only
 # this report drops them. See dev/workplan.md, "Resolved: filter out
 # the Water vegetation class".
+#
+# Also drop loggers whose own `Type` marks them as sited in a water
+# feature (Creek/Pond/Ditch), even when the map happens to call that
+# exact pixel non-Water -- e.g. a channel narrower than the raster's
+# resolution. `Edge` loggers are kept: it's ambiguous whether "Edge"
+# means the edge of the marsh-zonation gradient (a real marsh signal)
+# or a water's edge, so they stay in for now.
 data <- data |>
-   filter(veg_class != "Water") |>
+   filter(veg_class != "Water", !Type %in% c("Creek", "Pond", "Ditch")) |>
    mutate(veg_class = droplevels(veg_class))
 
 metrics <- c("Proportion_Time_Inundated", "Median_Time_Inundated",
@@ -46,6 +53,12 @@ metric_labels <- c(
 site_colors <- c(ess = "#257de0", peg = "#f47230", rr = "#00b894",
                  wel = "#f2a600", wes = "#ee7fac")
 site_shapes <- c(ess = 16, peg = 17, rr = 15, wel = 18, wes = 8)
+
+# Full site names, per inundation_metrics/Data/sites.txt's site_name
+# column (peg's "Peggotty Beach, Scituate" shortened to drop the town).
+site_labels <- c(ess = "Essex Bay", peg = "Peggotty Beach",
+                 rr = "Red River", wel = "Wellfleet Bay",
+                 wes = "Westport")
 
 ```
 
@@ -189,3 +202,260 @@ lapply(models, function(x) emmeans(x, pairwise ~ veg_class))
 
 
 ```
+
+## Regression: vegetation-class differences, by metric
+
+For each of 4 a priori metrics (chosen to reduce redundancy among
+the original 6 -- `Median_Inundation_Level` and `Percentile_80_Depth`
+were dropped; see `dev/worklog.md`), fits `lm(metric ~ veg_class +
+Site)`, with `Site` as a fixed effect rather than an `lmer()` random
+effect: with only 5 sites, a random-effect variance component is
+poorly estimated (the `lmer` model above is already singular for
+`Median_Time_Inundated`). Whether `veg_class` matters is tested by
+comparing to the `Site`-only model via a nested F-test
+(`anova(reduced, full)`) -- equivalent to a Type II test for a model
+with no interaction term, and unlike `anova()` on a single model,
+independent of term order. No `veg_class:Site` interaction term is
+fit -- the per-site vegetation-class cell sizes are too thin (as few
+as 2-7 `Low marsh` loggers per site) to estimate one reliably.
+Omnibus p-values are false-discovery-rate adjusted
+(`p.adjust(method = "BH")`) across the 4 metrics; within a metric
+that stays significant after adjustment, Tukey-adjusted `emmeans`
+pairwise contrasts identify which vegetation-class pairs differ.
+
+```{r regression-by-metric, results = "asis"}
+
+library(emmeans)
+
+regression_metrics <- c("Proportion_Time_Inundated", "Median_Time_Inundated",
+                        "Wet_75_Percentile_Depth", "Percentile_95_Depth")
+
+regression_results <- lapply(regression_metrics, function(metric) {
+
+   cc_vars <- c(metric, "veg_class", "Site")
+   data_cc <- data[stats::complete.cases(data[, cc_vars]), ]
+
+   full    <- lm(reformulate(c("veg_class", "Site"), response = metric),
+                 data = data_cc)
+   reduced <- lm(reformulate("Site", response = metric), data = data_cc)
+
+   # Nested-model F-test for veg_class, adjusted for Site. Equivalent
+   # to a Type II test for a model with no interaction term, and
+   # unlike anova() on the single model, doesn't depend on term order.
+   comparison <- anova(reduced, full)
+
+   list(
+      metric = metric,
+      n      = nrow(data_cc),
+      df     = comparison$Df[2],
+      res_df = comparison$Res.Df[2],
+      f      = comparison$F[2],
+      p      = comparison$`Pr(>F)`[2],
+      emm    = emmeans(full, pairwise ~ veg_class)
+   )
+})
+names(regression_results) <- regression_metrics
+
+anova_table <- data.frame(
+   Metric  = vapply(regression_results,
+                    function(x) metric_labels[[x$metric]], character(1)),
+   N       = vapply(regression_results, `[[`, numeric(1), "n"),
+   Df      = vapply(regression_results, `[[`, numeric(1), "df"),
+   Res_Df  = vapply(regression_results, `[[`, numeric(1), "res_df"),
+   F_value = vapply(regression_results, `[[`, numeric(1), "f"),
+   p_value = vapply(regression_results, `[[`, numeric(1), "p")
+)
+anova_table$p_fdr <- p.adjust(anova_table$p_value, method = "BH")
+rownames(anova_table) <- NULL
+
+print(knitr::kable(
+   anova_table, digits = 4,
+   caption = paste("lm(metric ~ veg_class + Site): nested F-test for",
+                   "veg_class, adjusted for Site; p_fdr is BH-adjusted",
+                   "across the 4 metrics.")
+))
+
+for (res in regression_results) {
+
+   label <- metric_labels[[res$metric]]
+   p_fdr <- anova_table$p_fdr[anova_table$Metric == label]
+
+   cat("\n\n#### ", label, "\n\n", sep = "")
+
+   if (p_fdr < 0.05) {
+      print(knitr::kable(
+         as.data.frame(res$emm$contrasts), digits = 4,
+         caption = "Tukey-adjusted pairwise comparisons."
+      ))
+   } else {
+      cat("No significant difference among vegetation classes ",
+          "(BH-adjusted p = ", round(p_fdr, 3), ").\n\n", sep = "")
+   }
+}
+
+```
+
+```{r regression-figure, fig.width = 10, fig.height = 8}
+
+library(patchwork)
+library(ggsignif)
+
+signif_stars <- function(p) {
+   as.character(cut(p, breaks = c(-Inf, 0.001, 0.01, 0.05, Inf),
+                    labels = c("***", "**", "*", ""), right = TRUE))
+}
+
+# One sina panel per retained metric -- no site color/shape (unlike the
+# first sina-plot section above), since this figure is about
+# vegetation-class differences, pooled across sites, to match the
+# lm(metric ~ veg_class + Site) models above. A black crossbar marks
+# the within-class median. Significance brackets are drawn only for
+# metrics whose BH-adjusted omnibus test (anova_table$p_fdr) is below
+# 0.05, and then only for the Tukey-adjusted pairwise contrasts within
+# that metric that are themselves below 0.05.
+make_sina_panel <- function(metric) {
+
+   res          <- regression_results[[metric]]
+   label        <- metric_labels[[metric]]
+   contrasts_df <- as.data.frame(res$emm$contrasts)
+   metric_sig   <- anova_table$p_fdr[anova_table$Metric == label] < 0.05
+
+   p <- ggplot(data, aes(x = veg_class, y = .data[[metric]])) +
+      geom_sina(size = 2, alpha = 0.6, maxwidth = 0.6, color = "#4b6584") +
+      stat_summary(fun = median, geom = "crossbar", width = 0.7,
+                   linewidth = 0.5, color = "black") +
+      labs(title = label, x = NULL, y = label) +
+      theme_minimal(base_size = 12) +
+      theme(panel.grid.minor   = element_blank(),
+            panel.grid.major.x = element_blank(),
+            plot.title         = element_text(face = "bold", size = 11))
+
+   if (metric == "Median_Time_Inundated") {
+      p <- p + scale_y_log10()
+   }
+
+   if (metric_sig) {
+      sig_rows <- contrasts_df[contrasts_df$p.value < 0.05, , drop = FALSE]
+      if (nrow(sig_rows) > 0) {
+         comparisons <- strsplit(as.character(sig_rows$contrast), " - ",
+                                 fixed = TRUE)
+         p <- p + geom_signif(
+            comparisons   = comparisons,
+            annotations   = signif_stars(sig_rows$p.value),
+            step_increase = 0.12,
+            tip_length    = 0.01,
+            color         = "black",
+            textsize      = 4
+         )
+      }
+   }
+
+   p
+}
+
+panels <- lapply(regression_metrics, make_sina_panel)
+regression_figure <- wrap_plots(panels, ncol = 2)
+
+# Exported at the same physical size (width/height, inches) as this
+# chunk's fig.width/fig.height, so line widths, point sizes, and text
+# scale identically to the copy embedded in this report -- only the
+# dpi (pixel density) differs, for a crisper standalone file.
+ggsave(here::here("inundation_metrics", "regression-figure.png"),
+       regression_figure, width = 10, height = 8, dpi = 300)
+
+regression_figure
+
+```
+
+**Figure.** Four inundation metrics by vegetation class (Low,
+Intermediate, High marsh), with loggers pooled across five salt-marsh
+sites (loggers sited in open water or water features are excluded).
+Each panel is a sina plot for one metric -- proportion of time
+inundated, median duration of individual inundation events, 75th-
+percentile depth during wet periods, and 95th-percentile depth
+(including dry periods) -- with a black crossbar marking each class's
+median. Brackets mark vegetation-class pairs with a statistically
+significant difference (`*` p < 0.05, `**` p < 0.01, `***` p < 0.001,
+Tukey-adjusted), drawn only for metrics whose overall vegetation-class
+effect was significant after a false-discovery-rate correction across
+the four metrics; median duration of inundation events showed no
+significant effect and has no brackets. Significance is assessed from
+`lm(metric ~ veg_class + site)`, which treats site as a fixed effect
+to account for systematic among-site differences -- because of this
+adjustment, a pairwise difference can be significant even when the
+pooled medians shown here look similar, if the two classes happen to
+be unevenly distributed across sites with different baseline values
+(as for 75th-percentile wet depth's intermediate-vs-high-marsh
+comparison).
+
+```{r supplementary-site-colored, fig.width = 9, fig.height = 6}
+
+# geom_crossbar()/stat_summary(geom = "crossbar") silently ignores
+# `alpha` in the installed ggplot2 (4.0.1) -- confirmed with a minimal
+# reproduction -- and its position_dodge() reliance on opaque layers
+# to appear separated actually let adjacent sites' bars overlap
+# (hence the "non-overlapping x intervals" warning it threw). Per-site
+# medians are computed directly instead and drawn with geom_segment(),
+# which respects alpha. Bars are long enough to sometimes overlap
+# between sites -- acceptable since they rarely share a y value, and
+# color still identifies which site is which.
+site_order    <- names(site_colors)
+n_sites       <- length(site_order)
+cluster_width <- 0.8
+slot_width    <- cluster_width / n_sites
+bar_width     <- 0.4
+
+medians <- data |>
+   filter(!is.na(Wet_75_Percentile_Depth)) |>
+   group_by(veg_class, Site) |>
+   summarize(med = median(Wet_75_Percentile_Depth), .groups = "drop") |>
+   mutate(
+      veg_num   = as.numeric(veg_class),
+      site_rank = match(Site, site_order),
+      offset    = (site_rank - (n_sites + 1) / 2) * slot_width,
+      x_center  = veg_num + offset,
+      xmin      = x_center - bar_width / 2,
+      xmax      = x_center + bar_width / 2
+   )
+
+supplementary_figure <- ggplot(data, aes(x = veg_class,
+                                         y = Wet_75_Percentile_Depth)) +
+   geom_sina(aes(color = Site, shape = Site), size = 2, alpha = 0.7,
+             maxwidth = 0.6) +
+   geom_segment(data = medians, inherit.aes = FALSE, show.legend = FALSE,
+                aes(x = xmin, xend = xmax, y = med, yend = med,
+                    color = Site),
+                linewidth = 1.25, alpha = 0.7, lineend = "butt") +
+   scale_color_manual(values = site_colors, labels = site_labels) +
+   scale_shape_manual(values = site_shapes, labels = site_labels) +
+   labs(title = metric_labels[["Wet_75_Percentile_Depth"]],
+        x = "Vegetation class",
+        y = metric_labels[["Wet_75_Percentile_Depth"]]) +
+   theme_minimal(base_size = 12) +
+   theme(panel.grid.minor   = element_blank(),
+         panel.grid.major.x = element_blank(),
+         plot.title         = element_text(face = "bold"))
+
+# Exported at the same physical size (width/height, inches) as this
+# chunk's fig.width/fig.height, so line widths, point sizes, and text
+# scale identically to the copy embedded in this report -- only the
+# dpi (pixel density) differs, for a crisper standalone file.
+ggsave(here::here("inundation_metrics", "supplementary-site-colored.png"),
+       supplementary_figure, width = 9, height = 6, dpi = 300)
+
+supplementary_figure
+```
+
+**Supplementary figure.** The same 75th-percentile wet-depth data as
+above, with points colored and shaped by site instead of pooled, and
+each site's own median shown as a colored bar (matching that site's
+point color) instead of one pooled black bar, to show why the
+intermediate-vs-high-marsh difference above is significant despite
+similar pooled medians. `wes` (pink), which supplies most of the
+`Intermediate marsh` points, sits at a middling depth for this metric
+at every class; `peg` (orange), which supplies most of the `High
+marsh` points, runs comparatively deep at every class. Within any
+single site, `Intermediate marsh` reads deeper than `High marsh`
+(most clearly in `ess`, `peg`, and `rr`) -- but pooling classes that
+draw unevenly from sites with different baseline depths cancels out
+most of that gap in the raw medians.

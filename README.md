@@ -241,6 +241,17 @@ folder per deployment.
 * Logger inundation threshold is hardcoded at `depth > 0.02` m.
   Metrics use `VulnToolkit::fld.dur()`, `dur.events()`, `fld.depth()`.
 
+**Metrics computed by `calculate_inundation_metrics()`.**
+
+| Metric | What it represents |
+|---|---|
+| `Proportion_Time_Inundated` | Fraction of the deployment's time the logger was wet (depth > 0.02 m) -- how often it floods. |
+| `Median_Time_Inundated` | Median duration (hours) of individual flooding events -- how long a typical event lasts. |
+| `Median_Inundation_Level` | Median water-surface elevation above sea level (not relative to the logger) during wet periods. |
+| `Percentile_80_Depth` | 80th percentile of all recorded depths, including dry periods (depth truncated to 0) -- zero for any logger dry more than 20% of the time. |
+| `Percentile_95_Depth` | 95th percentile of all recorded depths, including dry periods. |
+| `Wet_75_Percentile_Depth` | 75th percentile of depth computed only over wet readings (dry times excluded) -- relative to the logger, not sea level. |
+
 **Running this for a new site.**
 
 1. Requires `logger_recalibration` already signed off for every

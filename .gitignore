@@ -55,6 +55,9 @@ docs
 /rmd/*.html
 /logger_recalibration/*.html
 
+# Figures exported alongside a rendered Rmarkdown report
+/inundation_metrics/*.png
+
 # Calibrated hydrology files
 inundation_metrics/Data/*/Calibrated*
 
