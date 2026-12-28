@@ -18,6 +18,81 @@ reading it in full.
 
 ## 2026-12-28 — branch five-site-hydrology
 
+### Elevation/sink-fill regression revisit: workplan + renumbering (Phase 0)
+
+Started a new workplan (replacing the vegetation-class one, which was
+finished) for revisiting the `inundation_metrics` regression of
+hydrology metrics against elevation and sink-fill: add AIC to the
+per-model table, add a per-site best-model summary table (R2 only, no
+cross-site AIC comparison since each site has different N), use each
+site's best model to predict a metric raster clipped to the site
+footprint, and write it up in `inundation_metrics/report.md`. Full
+plan lives in `dev/workplan.md`; carried its two small leftover items
+(`NEWS.md` bullet for the veg-class feature, `README.md` bullet for
+`04`/`05`) into the new plan's "Carried over" section rather than
+losing them.
+
+Resolved several decision points with the user before implementing:
+the per-site "best model" comparison will fix a single logger-type
+filter per response — the same one already used in
+`05_vegetation_metrics_report.Rmd` (`!Type %in% c("Creek", "Pond",
+"Ditch")`), dropping the old three-way `type` exploration, since AIC
+isn't valid across different-N subsets; the response set expands from
+the current three to the same four metrics retained in the veg-class
+regression (`Proportion_Time_Inundated`, `Median_Time_Inundated`,
+`Wet_75_Percentile_Depth`, `Percentile_95_Depth`); `ground_source =
+"usgs"` confirmed as the raster-prediction variant; and predicted
+raster maps will be embedded in the report, with the exact
+layout/selection deferred to drafting time.
+
+Two small prerequisite commits, each kept separate per the user's
+request to keep the working tree clean before starting: `d18f464`
+(the workplan update itself) and `6e7f810` (added
+`inundation_metrics/report.md`, a rough draft that had been sitting
+untracked since an earlier session).
+
+**Phase 0 (`b6848e5`):** renumbered `inundation_metrics` scripts so
+`sink_fill` runs first — it produces `fill_height_{ground_source}.tif`,
+which both the metrics-combine driver (samples it onto loggers) and
+the regression report (fits it as a second predictor) consume, so it
+was a prerequisite masquerading as a successor. `03_sink_fill.R` ->
+`01_sink_fill.R`, `01_calculate_metrics_and_combine.R` ->
+`02_calculate_metrics_and_combine.R`,
+`02_hydrology_regression_and_plots.{Rmd,html}` ->
+`03_hydrology_regression_and_plots.{Rmd,html}` (`git mv` for the
+tracked `.R`/`.Rmd` files; plain `mv` for the two gitignored `.html`
+siblings, including the `...-pre-recalibation.html` one, which aren't
+tracked so `git mv` doesn't apply). Updated every internal reference
+to the old names: the hardcoded `rmarkdown::render()` path in
+`02_calculate_metrics_and_combine.R`; three self-referential comments
+(in `01_sink_fill.R`, `03_hydrology_regression_and_plots.Rmd`,
+`04_sample_vegetation_class.R`); `README.md`'s `inundation_metrics/`
+structure section (reordered the bullet list to match the new file
+order, plus every numbered step in "Running this for a new site");
+`dev/breach_roads.md`, `dev/make_qgis_project.md`, `dev/pending.md`;
+and two roxygen docs (`R/resolve_deployment_file.R`,
+`R/write_deployment_metrics.R`) that named the old script by name.
+Deliberately left `dev/worklog.md`'s own historical entries
+untouched — they correctly describe what the files were named at the
+time they were written. Ran `lintr::lint()` on every changed `.R`
+file (clean, since the renumber only touched comments/paths, not
+logic).
+
+One hiccup along the way: a first attempt to batch-edit
+`dev/breach_roads.md` via a PowerShell `Get-Content -raw | -replace |
+Set-Content` pipeline corrupted its em-dash encoding (mojibake plus
+an added BOM) — caught via `git diff` before committing, reverted
+with `git checkout -- dev/breach_roads.md`, and redone correctly with
+targeted `Edit` calls instead. No lasting damage, but worth
+remembering for next time: don't use PowerShell text substitution on
+UTF-8 files with non-ASCII characters (em dashes, etc.) on this
+machine — it mangles the encoding even when the command looks
+correct.
+
+Remaining phases of the plan (1 — AIC column; 2 — best-model summary
+table; 3 — raster prediction; 4 — report write-up) are not yet
+started.
+
 ### Vegetation-class regression and site-colored supplementary figure
 
 Continued `inundation_metrics/05_vegetation_metrics_report.Rmd`
