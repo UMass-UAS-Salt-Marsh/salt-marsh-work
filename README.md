@@ -221,17 +221,30 @@ folder per deployment.
   just that deployment, to `analysis_dir/hydrology_report.html` --
   unconditional, independent of recalibration sign-off.
 * `03_hydrology_regression_and_plots.Rmd` — consumes
-  `sites_combined.Rds`, produces scatter plots and a per-site/per-
-  response linear model table (`Model_Coefficients.csv`). Fits two
-  model families per response/type: `~Elevation` for every site, and
-  `~Elevation + fill_height` for any site that actually has
-  non-missing `fill_height` values in the data (i.e. was in `02`'s
+  `sites_combined.Rds`. Scatter plots (Elevation vs. each of a few
+  metrics, colored by logger `Type`, faceted by site) and a
+  per-site/per-response linear model table (`Model_Coefficients.csv`)
+  for 4 metrics: `Proportion_Time_Inundated`, `Median_Time_Inundated`,
+  `Wet_75_Percentile_Depth`, `Percentile_95_Depth` (the same 4 the
+  vegetation-class regression retains -- `05` below). All chunks use
+  one fixed logger-type filter throughout (`!Type %in% c("Creek",
+  "Pond", "Ditch")`), matching `05`'s. Fits two model families per
+  response: `~Elevation` for every site, and `~Elevation +
+  fill_height` for any site that actually has non-missing
+  `fill_height` values in the data (i.e. was in `02`'s
   `sites_with_fill_height` allowlist) -- both land in
-  `Model_Coefficients.csv` with `Predictors`/`Fill_Height` columns
-  distinguishing them. Takes optional `site`/`date_deployed` params
-  (both `NULL` by default); when both are supplied it scopes every
-  chunk to that one deployment and skips the `Model_Coefficients.csv`
-  write (a cross-deployment artifact) -- see
+  `Model_Coefficients.csv` with `Predictors`/`Fill_Height`/`AIC`/
+  `Adj_R_Squared`/`R_Squared` columns. A second chunk picks the
+  better of the two `predictors` choices per site/response by AIC
+  (valid here since both are fit to the exact same data) and writes
+  `Best_Model_Summary.csv` (`Adj_R_Squared`/`R_Squared` only -- no AIC
+  column, since AIC isn't comparable across different sites/
+  responses) plus `Best_Models.Rds` (the winning fitted models
+  themselves, for `06` below). Takes optional `site`/`date_deployed`
+  params (both `NULL` by default); when both are supplied it scopes
+  every chunk to that one deployment and skips the `Model_
+  Coefficients.csv`/`Best_Model_Summary.csv`/`Best_Models.Rds` writes
+  (cross-deployment artifacts) -- see
   `02_calculate_metrics_and_combine.R`'s per-deployment render above.
 * `04_sample_vegetation_class.R` — for each site in
   `sites_combined.Rds` (`rr`, `wes`, `wel`, `peg`, `ess`), resolves a
@@ -256,6 +269,23 @@ folder per deployment.
   summary figure and a site-colored supplementary figure for
   `Wet_75_Percentile_Depth` (illustrating its site confounding) are
   also exported as standalone PNGs alongside the HTML report.
+* `06_predict_metric_rasters.R` — for each site/response in
+  `Best_Models.Rds` (`03`'s output), predicts that metric across the
+  whole site from its winning model (`predict_metric_raster()`,
+  `ground_source = "usgs"` hardcoded) and writes a companion raster
+  flagging cells whose `Elevation`/`fill_height` falls outside the
+  range any logger at that site actually sampled
+  (`flag_extrapolated_cells()`) -- predictions well past the
+  training data's range aren't trustworthy, especially for metrics
+  that are naturally bounded (e.g. `Proportion_Time_Inundated` in
+  `[0, 1]`) but aren't clamped to that range here. Both rasters are
+  clipped to the site footprint (`crop_to_footprint()`) and written
+  to `predicted_{metric}_{ground_source}.tif`/
+  `extrapolated_{metric}_{ground_source}.tif` under `metric_dir`
+  (`inundation_metrics/paths.yml`) -- a sibling of `sink_fill_dir`,
+  not nested under it, since these are a distinct derived product. A
+  site whose footprint or sink-fill rasters aren't resolvable is
+  skipped with a message, matching `01`'s pattern.
 * Key shared functions: `calculate_inundation_metrics()`
   (orchestrator); `read_logger()`/`process_logger()` (read one
   calibrated file, standardize its depth column, restrict to the
@@ -310,11 +340,19 @@ folder per deployment.
    `sites_with_fill_height` in `02_calculate_metrics_and_combine.R`
    and rerun it -- `03_hydrology_regression_and_plots.Rmd` then fits
    `~Elevation + fill_height` alongside `~Elevation` automatically.
-9. `Model_Coefficients.csv` (the cross-site model table) is only
-   refreshed by rendering `03_hydrology_regression_and_plots.Rmd`
-   directly with no `site`/`date_deployed` params --
-   `02_calculate_metrics_and_combine.R`'s own per-deployment renders
-   don't trigger that write.
+9. `Model_Coefficients.csv`/`Best_Model_Summary.csv`/`Best_Models.Rds`
+   (the cross-site artifacts) are only refreshed by rendering
+   `03_hydrology_regression_and_plots.Rmd` directly with no `site`/
+   `date_deployed` params -- `02_calculate_metrics_and_combine.R`'s
+   own per-deployment renders don't trigger those writes.
+10. Run `06_predict_metric_rasters.R` to predict each of the 4
+    metrics across the site from `Best_Models.Rds`'s winning model
+    and write the companion extrapolation-flag raster -- see `06`'s
+    bullet above.
+11. Assess `predicted_{metric}_usgs.tif` and
+    `extrapolated_{metric}_usgs.tif` together in QGIS: large
+    extrapolated areas (flag `== 1`) mean the prediction there isn't
+    backed by any nearby logger's elevation/fill_height range.
 
 ### `lidar/`
 

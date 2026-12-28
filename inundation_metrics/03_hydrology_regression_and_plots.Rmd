@@ -41,42 +41,43 @@ sites <- sites[sites$Site %in% data$Site, ]
 
 
 ```{r skatter plot propotion, echo = FALSE,}
+# Logger-type filter matches the one used in the "fit models" chunk
+# below and in 05_vegetation_metrics_report.Rmd -- Creek/Pond/Ditch
+# loggers excluded, same scope everywhere.
 data |>
-  filter(Type == c("Plat")) |> 
-  group_by(site_name) |>  
-  
-  ggplot(mapping = aes(Elevation, Proportion_Time_Inundated)) +
-  geom_point(col = rgb(0,0,0, .6)) +
-  geom_smooth(method = lm, formula = y~x) +
-  facet_wrap(vars(site_name), ncol = 2) +
-  ggtitle("Proportion of Time Inundated, Platform")
+   filter(!Type %in% c("Creek", "Pond", "Ditch")) |>
+   group_by(site_name) |>
+   ggplot(mapping = aes(Elevation, Proportion_Time_Inundated)) +
+   geom_point(aes(color = Type)) +
+   geom_smooth(method = lm, formula = y ~ x) +
+   facet_wrap(vars(site_name), ncol = 2) +
+   ggtitle("Proportion of Time Inundated")
 
 ```
 
 
 ```{r skatter plot propotion all types - except pond, echo = FALSE,}
 data |>
-  group_by(site_name) |>  
-  filter(Type != "Pond") |>
-  ggplot(mapping = aes(Elevation, Proportion_Time_Inundated)) +
-  geom_point( aes(color = Type)) +
-  geom_smooth(method = lm, formula = y~x) +
-  facet_wrap(vars(site_name), ncol = 2) +
-  # ylim(c(-0.1, .6)) + 
-  ggtitle("Proportion of Time Inundated")
+   group_by(site_name) |>
+   filter(!Type %in% c("Creek", "Pond", "Ditch")) |>
+   ggplot(mapping = aes(Elevation, Proportion_Time_Inundated)) +
+   geom_point(aes(color = Type)) +
+   geom_smooth(method = lm, formula = y ~ x) +
+   facet_wrap(vars(site_name), ncol = 2) +
+   ggtitle("Proportion of Time Inundated")
 
 ```
 
 
 ```{r skatter plot median time inundated, echo = FALSE}
 data |>
-  filter(Type %in%  c("Plat", "Edge")) |> 
-  group_by(site_name) |>  
-  ggplot(mapping = aes(Elevation, Median_Time_Inundated)) +
-  geom_point(aes(color = Type)) +
-  geom_smooth(method = lm, formula = y~x) +
-  facet_wrap(vars(site_name), ncol = 2) +
-  ggtitle("Median Duration of Inundation Events (hours), Platform")
+   filter(!Type %in% c("Creek", "Pond", "Ditch")) |>
+   group_by(site_name) |>
+   ggplot(mapping = aes(Elevation, Median_Time_Inundated)) +
+   geom_point(aes(color = Type)) +
+   geom_smooth(method = lm, formula = y ~ x) +
+   facet_wrap(vars(site_name), ncol = 2) +
+   ggtitle("Median Duration of Inundation Events (hours)")
 ```
 
 Depth Plots
@@ -93,26 +94,37 @@ Depth Plots
 
 n_sites <- length(unique(data$Site))
 
+# Fixed logger-type filter -- matches the one used for the
+# vegetation-class regression (05_vegetation_metrics_report.Rmd) and
+# for the scatter plots above: Creek/Pond/Ditch loggers excluded
+# everywhere, same scope throughout this report. Replaces the old
+# per-response "type" grid (Plat / Plat,Edge / Plat,Edge,Ditch) --
+# comparing model fit across those by AIC wasn't valid anyway, since
+# they're different data (different N), not nested models.
+model_data <- data |>
+   filter(!Type %in% c("Creek", "Pond", "Ditch"))
+
+# The four metrics retained for the vegetation-class regression too
+# (05_vegetation_metrics_report.Rmd) -- kept in sync so both reports
+# model the same response set.
 responses <- c("Proportion_Time_Inundated",
                "Median_Time_Inundated",
+               "Wet_75_Percentile_Depth",
                "Percentile_95_Depth")
-
-types <- c("Plat", "Plat,Edge", "Plat,Edge,Ditch")
 
 # Elevation-only model family -- every site.
 formulas_elevation <- paste(responses, "~Elevation") |> lapply(FUN = formula)
 models_elevation <- expand.grid(site = sites$Site,
-                                formula = formulas_elevation,
-                                type = types) |>
+                                formula = formulas_elevation) |>
    as.data.frame()
 models_elevation$predictors <- "Elevation"
 
 # Elevation + fill_height model family -- only sites where
 # fill_height has actually been sampled (dev/workplan.md's Phase 3/4).
-# Scope is driven straight from `data`, not a hardcoded list here --
-# see dev/workplan.md's "Breach assessment status" for which sites
-# are currently included and why.
-sites_with_fill_height <- data |>
+# Scope is driven straight from `model_data`, not a hardcoded list
+# here -- see dev/workplan.md's "Breach assessment status" for which
+# sites are currently included and why.
+sites_with_fill_height <- model_data |>
    group_by(Site) |>
    summarise(has_fill_height = any(!is.na(fill_height)), .groups = "drop") |>
    filter(has_fill_height) |>
@@ -123,8 +135,7 @@ formulas_fill_height <- paste(responses, "~Elevation + fill_height") |>
 
 if (length(sites_with_fill_height) > 0) {
    models_fill_height <- expand.grid(site = sites_with_fill_height,
-                                     formula = formulas_fill_height,
-                                     type = types) |>
+                                     formula = formulas_fill_height) |>
       as.data.frame()
    models_fill_height$predictors <- "Elevation + fill_height"
    models <- rbind(models_elevation, models_fill_height)
@@ -135,14 +146,17 @@ if (length(sites_with_fill_height) > 0) {
 models$response <- as.character(models$formula) |>
    gsub("[[:blank:]]+~.*$", "", x = _)
 
-models$type <- as.character(models$type)
-
-# Add fitted linear models to table
+# Add fitted linear models to table. model = FALSE/x = FALSE/y =
+# FALSE keep each fitted object lean (no stored model frame/design
+# matrix/response vector) -- safe here since every predictor is
+# numeric, so predict() never needs the original frame to re-derive
+# factor levels. Matters because the winning models get persisted to
+# Best_Models.Rds below for 06_predict_metric_rasters.R.
 for (i in seq_len(nrow(models))) {
-   current_types <- strsplit(models$type[i], ",")[[1]]
-   site_data <- data |>
-      filter(Site == models$site[i], Type %in% current_types)
-   models$model[[i]] <- lm(models$formula[[i]], data = site_data)
+   site_data <- model_data |>
+      filter(Site == models$site[i])
+   models$model[[i]] <- lm(models$formula[[i]], data = site_data,
+                           model = FALSE, x = FALSE, y = FALSE)
 }
 
 # Add coefficients to table. bind_rows() (not do.call(rbind, ...))
@@ -162,23 +176,26 @@ if (!"fill_height" %in% names(models)) {
    models$fill_height <- NA_real_
 }
 
-# Add adjusted R squared
+# Add AIC and R-squared (adjusted and raw). AIC is only meaningful
+# for comparing models fit to the *same* response data -- valid
+# within one site/response (the two `predictors` choices share the
+# same fixed Type filter and site, so same N), not across sites or
+# responses (different N) -- see the "best models" chunk below.
+models$AIC <- sapply(models$model, FUN = AIC)
 models$Adj_R_Squared <- sapply(models$model,
                                FUN = function(x) summary(x)$adj.r.squared)
+models$R_Squared <- sapply(models$model,
+                           FUN = function(x) summary(x)$r.squared)
 
 # Add longer site name
 models <- left_join(models, sites |> rename(site = "Site"), by = "site")
 
-
 display_table <- models |>
    select(`Site Name` = site_name, Site = "site",
-          Response = response, Predictors = predictors, Adj_R_Squared,
-          Intercept = "(Intercept)", Elevation, Fill_Height = fill_height,
-          Type = type) |>
-   arrange(Site, Response, Type)
-
-
-
+          Response = response, Predictors = predictors, AIC,
+          Adj_R_Squared, R_Squared, Intercept = "(Intercept)",
+          Elevation, Fill_Height = fill_height) |>
+   arrange(Site, Response, Predictors)
 
 setwd(here::here())
 
@@ -190,6 +207,58 @@ if (!single_deployment) {
 }
 
 knitr::kable(display_table)
+
+```
+
+```{r best models, echo = FALSE}
+
+# Best model per site/response, by AIC. Valid here because, for a
+# given site/response, the competing `predictors` choices
+# (`Elevation` vs `Elevation + fill_height`) are fit to the exact
+# same data (same fixed Type filter, same site, same response) --
+# nested models, same N. Not shown: an AIC column in the summary
+# table below -- across different sites/responses the data differs
+# (different N, different response), so those AIC values wouldn't be
+# comparable the way they are within one site/response here.
+best_models <- models |>
+   group_by(site, response) |>
+   slice_min(AIC, n = 1, with_ties = FALSE) |>
+   ungroup()
+
+best_model_summary <- best_models |>
+   select(`Site Name` = site_name, Site = "site", Response = response,
+          Predictors = predictors, Adj_R_Squared, R_Squared) |>
+   arrange(Site, Response)
+
+# Each knitr chunk resets the working directory to the Rmd's own
+# folder, not the project root (see dev/workplan.md and
+# ?knitr::knit's Note section) -- set it back before writing, same as
+# the "fit models" chunk above does.
+setwd(here::here())
+
+if (!single_deployment) {
+   readr::write_csv(best_model_summary,
+                    "inundation_metrics/Data/Best_Model_Summary.csv")
+
+   # Persisted for 06_predict_metric_rasters.R: the winning fitted
+   # model plus the exact (Elevation, fill_height) values it was
+   # trained on for that site -- the latter lets
+   # flag_extrapolated_cells() mark raster cells whose predictor
+   # values fall outside what any logger there actually sampled.
+   best_model_objects <- best_models |>
+      rowwise() |>
+      mutate(training_data = list(
+         model_data |>
+            filter(Site == site) |>
+            select(any_of(c("Elevation", "fill_height")))
+      )) |>
+      ungroup() |>
+      select(site, response, predictors, model, training_data)
+   readr::write_rds(best_model_objects,
+                    "inundation_metrics/Data/Best_Models.Rds")
+}
+
+knitr::kable(best_model_summary)
 
 ```
 

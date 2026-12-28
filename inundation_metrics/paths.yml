@@ -129,6 +129,14 @@ paths:
     template: "{@metric_dir}/predicted_{metric}_{ground_source}.tif"
     type: file
 
+  # Companion to predicted_metric_raster: 1 where a cell's
+  # predictor(s) fall outside the range observed at that site's
+  # loggers (the model is extrapolating there), 0 where they don't,
+  # NA outside the site footprint. See flag_extrapolated_cells().
+  extrapolation_flag_raster:
+    template: "{@metric_dir}/extrapolated_{metric}_{ground_source}.tif"
+    type: file
+
   # A colleague's per-site vegetation-classification map
   # (map_{site}_{id}_all.tif, categorical/color-table raster) --
   # {id} varies unpredictably by site, so resolve_veg_class_map()
