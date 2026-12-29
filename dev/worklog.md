@@ -16,6 +16,69 @@ reading it in full.
 
 ---
 
+## 2026-12-29 — branch five-site-hydrology
+
+### Report.md weak-elevation-fit explanation and prose fixes; found a real raster-prediction bug along the way
+
+Finished reviewing and writing the "Regression Against Elevation and
+Ponding" section of `inundation_metrics/report.md`.
+
+- Fixed grammar in the "Why sink-fill depth was dropped" paragraphs
+  (missing article, missing possessive, double space, missing comma
+  before a participial phrase, missing comma after an introductory
+  clause) -- `7cbda9f`. Verified the user's "the two cases" edit
+  against `Model_Coefficients.csv`: exactly 2 of 20 site/response
+  fits have `AIC(Elevation + fill_height) < AIC(Elevation)` (`ess`/
+  `Wet_75_Percentile_Depth`, `peg`/`Percentile_95_Depth`).
+
+- Investigated the `[XXX -- worth a sentence on why these particular
+  site/metric combinations are weak]` placeholder. Found Peggotty
+  Beach's weak metrics (proportion of time inundated, median duration
+  of inundation) are largely explained by a cluster of loggers the
+  user had excluded from recalibration for being "high in the
+  watershed" with a consistent, apparently-real elevation bias
+  (`peg_2023_08_03_do_not_recalibrate.csv`: 11 loggers;
+  `peg_2025_10_28_do_not_recalibrate.csv`: 2 more) -- refitting
+  without that cluster lifts proportion of time inundated's adjusted
+  R2 from 0.07 to 0.49 and median duration of inundation's from 0.12
+  to 0.26. For Westport's one non-significant fit (median duration of
+  inundation, p = 0.62), attributed it to the narrowest logger
+  elevation range of any site (0.44 m span) combined with duration
+  being an inherently noisier metric. Also tested, at the user's
+  suggestion, whether a `deployment_date` covariate (peg and wes each
+  combine two field seasons) explained the weakness -- it has real,
+  significant effects at Westport for three metrics, but not for the
+  one metric that's actually weak there (p = 0.35), so the user
+  decided not to pursue it. Wrote the finding into the report
+  (`b323f9b`), then dropped a tidal-restriction/breach-line tie-in
+  the user pointed out was both unexplained this early in the report
+  and factually inapplicable -- the flagged loggers all sit below
+  Peggotty Beach's two digitized breach segments (`a3b9977`).
+
+- Fixed a run-on sentence, a stray contraction (the document's only
+  one), and trailing whitespace in the "Predicting metrics across
+  each site" section (`405020d`).
+
+- **Real bug, not just a report fix:** that section's "bare-earth
+  elevation raster" claim turned out to be false --
+  `06_predict_metric_rasters.R` was sampling `filled_ground_raster`
+  (the `fill_sinks()`-depression-filled DEM) as the Elevation
+  predictor for every site-wide raster prediction. Traced the full
+  pipeline to check how far this went: the regression training data's
+  `Elevation` column comes straight from the deployments table (field
+  survey, recalibration-corrected) and never touches any raster, and
+  `fill_height` is sampled from `fill_height_raster` as intended --
+  only the raster-prediction step had the problem. At logger
+  locations specifically the filled and raw rasters barely differ
+  (mean 1-2 mm, 1-9 of each site's loggers sit in a filled cell at
+  all, max 1.3-4.3 cm), so the regression fits are unaffected: this
+  only matters for the predicted maps, away from loggers, where real
+  depressions get filled. Fixed `06_predict_metric_rasters.R` to use
+  `resolve_ground_source(site, method = ground_source)` (the raw
+  ground raster) instead, updated its header comment accordingly, and
+  relinted clean (`117782b`). No report.md change was needed --
+  "bare-earth elevation raster" is now actually accurate.
+
 ## 2026-12-28 — branch five-site-hydrology
 
 ### Elevation/sink-fill regression revisit: report narrative + rasterPrep post-processing
