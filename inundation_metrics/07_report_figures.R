@@ -106,6 +106,34 @@ stipple_points <- function(flagged, fact = 15) {
    as.data.frame(terra::crds(pts))
 }
 
+# Percentile_95_Depth's predicted values go meaningfully negative
+# (depth relative to each site's logger datum), but negative cells
+# are a small minority (~10% of cells, vs. ~40% of the shared color
+# range) -- so the blue ramp spends most of its steps on a value
+# range the map barely shows. Floored to a flat beige instead,
+# leaving the full ramp for the 0-to-max range that actually varies
+# across most of the footprint.
+neg_beige <- "#ddc9a0"
+
+# Builds the fill scale for one metric/panel. Percentile_95_Depth
+# gets the beige-floored treatment above (when its limits actually
+# include negative values); every other metric gets a plain
+# sequential ramp across its own limits.
+make_fill_scale <- function(metric, limits) {
+   if (metric != "Percentile_95_Depth" || limits[1] >= 0) {
+      return(scale_fill_gradientn(colours = seq_blue, limits = limits,
+                                  oob = scales::squish, na.value = NA,
+                                  name = metric_labels[[metric]]))
+   }
+   breaks_pos <- seq(0, limits[2], length.out = length(seq_blue))
+   eps <- (limits[2] - limits[1]) * 1e-6
+   breaks <- c(limits[1], -eps, breaks_pos)
+   scale_fill_gradientn(colours = c(neg_beige, neg_beige, seq_blue),
+                        values  = scales::rescale(breaks, from = limits),
+                        limits  = limits, oob = scales::squish,
+                        na.value = NA, name = metric_labels[[metric]])
+}
+
 # One site panel: predicted-metric fill + stippled extrapolation
 # overlay, cropped to the raster's own (already footprint-clipped)
 # extent.
@@ -116,9 +144,7 @@ make_site_panel <- function(site, metric, limits) {
 
    ggplot() +
       geom_spatraster(data = rasters$predicted) +
-      scale_fill_gradientn(colours = seq_blue, limits = limits,
-                           oob = scales::squish, na.value = NA,
-                           name = metric_labels[[metric]]) +
+      make_fill_scale(metric, limits) +
       geom_point(data = stipple, aes(x = x, y = y), inherit.aes = FALSE,
                  size = 0.15, alpha = 0.5, color = "#444444") +
       labs(title = site_labels[[site]]) +

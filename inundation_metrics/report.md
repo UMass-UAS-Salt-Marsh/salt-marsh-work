@@ -200,12 +200,17 @@ elevation-only model; the sixth panel shows where the five sites
 are located. Color is shared across all five site panels, so
 magnitudes are directly comparable site to site; a few extreme
 cells are squished to the scale's endpoints rather than stretching
-it. The stippled overlay marks cells flagged as extrapolated \--
-elevations outside the range sampled by that site's loggers \--
-which tend to follow tidal creek channels and other landscape
-features not well represented in the logger network. Maps for the
-other three metrics, and standalone single-site versions of all
-four metrics, are in Appendix A2.
+it. Negative predicted depths \-\- a minority of cells at every site,
+and not of much interest on their own \-\- are shown as a flat beige
+rather than graded blue, so the full blue gradient is devoted to the
+zero-to-max range where most of the variation actually is. The
+stippled overlay marks cells flagged as extrapolated \-- elevations
+outside the range sampled by that site's loggers \-- which tend to
+follow tidal creek channels and other landscape features not well
+represented in the logger network, and overlap substantially with
+the negative-depth areas. Maps for the other three metrics, and
+standalone single-site versions of all four metrics, are in Appendix
+A2.
 
 ### Comparison with Vegetation Classification
 
