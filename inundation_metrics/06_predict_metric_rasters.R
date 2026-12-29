@@ -22,10 +22,13 @@
 #   - 03_hydrology_regression_and_plots.Rmd having been rendered in
 #     full-combine mode (no site/date_deployed params), which writes
 #     the `Best_Models.Rds` cache under `inundation_metrics/Data/`.
-#   - 01_sink_fill.R having produced filled_{ground_source}.tif for
-#     each site, for the same `ground_source` set below.
+#   - resolve_ground_source() being able to resolve the same
+#     `ground_source` set below for each site. The Elevation
+#     predictor is the raw ground raster, not the sink-fill-filled
+#     one -- `filled_{ground_source}.tif` exists only to derive
+#     fill_height, which isn't used here (see below).
 #
-# A site whose footprint or sink-fill rasters aren't resolvable is
+# A site whose footprint or ground raster aren't resolvable is
 # skipped with a message rather than failing the whole run, matching
 # 01_sink_fill.R's pattern.
 #
@@ -64,9 +67,7 @@ for (i in seq_len(nrow(best_models))) {
 
    result <- tryCatch({
 
-      elevation <- terra::rast(pathtools::get_path(
-         "filled_ground_raster", site = site, ground_source = ground_source
-      ))
+      elevation <- resolve_ground_source(site, method = ground_source)
       predictors <- list(Elevation = elevation)
 
       footprint <- pathtools::with_path_scheme("lidar/paths.yml", {
