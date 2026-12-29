@@ -445,8 +445,16 @@ draw on if additional maps are wanted.
 ![Predicted proportion of time inundated across all five sites](predicted-maps-appendix-Proportion_Time_Inundated.png)
 
 **Appendix figure A2.1.** Predicted proportion of time inundated,
-all five sites; stippling and color scale follow the same
-conventions as the main-text figure.
+all five sites; stippling follows the same convention as the
+main-text figure. This metric's valid range is \[0, 1\], but
+extrapolated predictions can fall outside it in both directions (see
+"Predicting metrics across each site" above): values below 0 are
+shown as the same flat beige as negative depth in the main-text
+figure, and values above 1 as a flat, very dark navy \-\- visibly
+darker than the top of the normal blue ramp \-\- so both over- and
+under-prediction read as distinct flags rather than blending into
+the ordinary color scale. Westport's large dark-navy area reflects
+its weak elevation fit for this metric (see "Discussion" above).
 
 ![Predicted median duration of inundation events across all five sites](predicted-maps-appendix-Median_Time_Inundated.png)
 

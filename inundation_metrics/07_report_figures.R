@@ -106,32 +106,98 @@ stipple_points <- function(flagged, fact = 15) {
    as.data.frame(terra::crds(pts))
 }
 
-# Percentile_95_Depth's predicted values go meaningfully negative
-# (depth relative to each site's logger datum), but negative cells
-# are a small minority (~10% of cells, vs. ~40% of the shared color
-# range) -- so the blue ramp spends most of its steps on a value
-# range the map barely shows. Floored to a flat beige instead,
-# leaving the full ramp for the 0-to-max range that actually varies
-# across most of the footprint.
-neg_beige <- "#ddc9a0"
+# Flat colors for predicted values outside a metric's physically
+# meaningful range -- a minority of cells at every site, but one
+# that would otherwise eat a disproportionate share of the shared
+# blue ramp's steps. `neg_beige` marks values below a metric's
+# natural floor (e.g. negative depth-relative-to-datum, negative
+# proportion inundated); `overflow_navy` marks values above a
+# natural ceiling (e.g. proportion inundated > 1), kept visibly
+# darker than the ramp's own top step so it reads as "out of range"
+# rather than just "very high."
+neg_beige     <- "#ddc9a0"
+overflow_navy <- "#061a33"
 
-# Builds the fill scale for one metric/panel. Percentile_95_Depth
-# gets the beige-floored treatment above (when its limits actually
-# include negative values); every other metric gets a plain
-# sequential ramp across its own limits.
-make_fill_scale <- function(metric, limits) {
-   if (metric != "Percentile_95_Depth" || limits[1] >= 0) {
-      return(scale_fill_gradientn(colours = seq_blue, limits = limits,
-                                  oob = scales::squish, na.value = NA,
-                                  name = metric_labels[[metric]]))
+# How much of a padding segment's own width would need to be added
+# (to both it and the total range) so it reaches `min_frac` of the
+# total -- 0 if it already meets that share. Solving
+# (seg + x) / (total + x) >= min_frac for the smallest such x.
+pad_needed <- function(seg_width, total_width, min_frac) {
+   max(0, (min_frac * total_width - seg_width) / (1 - min_frac))
+}
+
+# Builds a fill scale where predicted values inside `valid_range` get
+# the normal blue ramp (so the full ramp is devoted to the range that
+# actually varies site to site), and values outside it get a flat,
+# distinct color instead of stretching the ramp to cover them.
+# `below_color`/`above_color` of NULL means "no flagging on that
+# side" -- the ramp just extends normally to `limits` as before. A
+# flagged side's real headroom can be a tiny sliver of the total
+# range (e.g. values barely exceeding 1 in an otherwise wide range) --
+# `min_frac` pads the *rendered* range so its flat color still reads
+# as a visible band in the legend, without changing which color any
+# actual value gets (every real value still falls on one flat-colored
+# side or the other, however that side is padded).
+make_bounded_fill_scale <- function(metric, limits, valid_range,
+                                    below_color = NULL,
+                                    above_color = NULL,
+                                    min_frac = 0.08) {
+
+   has_below <- !is.null(below_color) && limits[1] < valid_range[1]
+   has_above <- !is.null(above_color) && limits[2] > valid_range[2]
+
+   total_width <- limits[2] - limits[1]
+   pad_lo <- if (has_below) {
+      pad_needed(valid_range[1] - limits[1], total_width, min_frac)
+   } else {
+      0
    }
-   breaks_pos <- seq(0, limits[2], length.out = length(seq_blue))
-   eps <- (limits[2] - limits[1]) * 1e-6
-   breaks <- c(limits[1], -eps, breaks_pos)
-   scale_fill_gradientn(colours = c(neg_beige, neg_beige, seq_blue),
-                        values  = scales::rescale(breaks, from = limits),
-                        limits  = limits, oob = scales::squish,
+   pad_hi <- if (has_above) {
+      pad_needed(limits[2] - valid_range[2], total_width, min_frac)
+   } else {
+      0
+   }
+
+   render_limits <- c(limits[1] - pad_lo, limits[2] + pad_hi)
+   eps <- (render_limits[2] - render_limits[1]) * 1e-6
+
+   mid_lo <- max(limits[1], valid_range[1])
+   mid_hi <- min(limits[2], valid_range[2])
+   breaks  <- seq(mid_lo, mid_hi, length.out = length(seq_blue))
+   colours <- seq_blue
+
+   if (has_below) {
+      breaks  <- c(render_limits[1], valid_range[1] - eps, breaks)
+      colours <- c(below_color, below_color, colours)
+   }
+   if (has_above) {
+      breaks  <- c(breaks, valid_range[2] + eps, render_limits[2])
+      colours <- c(colours, above_color, above_color)
+   }
+
+   scale_fill_gradientn(colours = colours,
+                        values  = scales::rescale(breaks, from = render_limits),
+                        limits  = render_limits, oob = scales::squish,
                         na.value = NA, name = metric_labels[[metric]])
+}
+
+# Builds the fill scale for one metric/panel. Percentile_95_Depth and
+# Proportion_Time_Inundated get the bounded treatment above (when
+# their limits actually extend past the metric's valid range); the
+# other two metrics get a plain sequential ramp across their limits.
+make_fill_scale <- function(metric, limits) {
+   if (metric == "Percentile_95_Depth") {
+      return(make_bounded_fill_scale(metric, limits, valid_range = c(0, Inf),
+                                     below_color = neg_beige))
+   }
+   if (metric == "Proportion_Time_Inundated") {
+      return(make_bounded_fill_scale(metric, limits, valid_range = c(0, 1),
+                                     below_color = neg_beige,
+                                     above_color = overflow_navy))
+   }
+   scale_fill_gradientn(colours = seq_blue, limits = limits,
+                        oob = scales::squish, na.value = NA,
+                        name = metric_labels[[metric]])
 }
 
 # One site panel: predicted-metric fill + stippled extrapolation
