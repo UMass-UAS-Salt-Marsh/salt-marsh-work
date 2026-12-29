@@ -18,6 +18,55 @@ reading it in full.
 
 ## 2026-12-29 — branch five-site-hydrology
 
+### Out-of-range color treatment for the predicted-metric maps
+
+Follow-up to the raster-map figures: the user noticed Percentile_95_
+Depth's shared blue ramp spent a disproportionate share of its range
+on negative values (a real but visually rare long tail), and asked
+for negative cells to be a flat beige instead, so the ramp is
+devoted to the 0-to-max range that actually varies across the map.
+Then asked for the same for Proportion_Time_Inundated, plus a
+distinct dark-navy flat color for predictions above 1 (its valid
+range is \[0, 1\], but extrapolation pushes some cells past both
+ends -- Westport especially, ~24% of its cells over 1 for this
+metric).
+
+Implementation in `07_report_figures.R`:
+
+- New `make_bounded_fill_scale()`: builds a `scale_fill_gradientn()`
+  where values inside a metric's `valid_range` get the normal
+  sequential ramp, and values outside it get a flat `below_color`/
+  `above_color` instead, via extra flat colour stops at the
+  `valid_range` boundary (two identical colour stops create a flat
+  span, not a gradient, between them). `make_fill_scale()` now
+  dispatches to it for `Percentile_95_Depth` (`valid_range = c(0,
+  Inf)`, beige below) and `Proportion_Time_Inundated` (`valid_range =
+  c(0, 1)`, beige below, dark navy above); the other two metrics keep
+  the plain ramp.
+- A real wrinkle: Proportion_Time_Inundated's actual headroom above 1
+  is tiny (shared limits topped out around 1.01) relative to its full
+  range (down to about -1.1), so the >1 flat color was only a sliver
+  of the legend bar -- technically correct but illegible. Added
+  `pad_needed()`/`min_frac` padding: the *rendered* domain passed to
+  `scale_fill_gradientn()` is widened on a flagged side only as much
+  as needed to give it at least 8% of the legend, entirely separate
+  from the *true* data limits used to decide whether a side is
+  flagged at all -- so no actual cell's color changes, only how much
+  of the legend bar its flat color visibly occupies. Percentile_95_
+  Depth's beige side already had ample natural width and needed no
+  padding.
+- Re-ran the script after each change and visually checked the main
+  figure, an appendix composite, and a standalone PNG; cropped the
+  legend specifically to confirm the dark-navy band was visible
+  after the padding fix (`png::readPNG()`/`writePNG()`, since
+  `magick` isn't installed here).
+- Updated both affected figure captions in `report.md` (main-text
+  Percentile_95_Depth figure, Appendix A2.1) to describe the new
+  color treatment. Linted `07_report_figures.R` clean before each
+  commit; two commits ("Floor negative Percentile_95_Depth
+  predictions to a beige color", "Flag out-of-range
+  proportion-inundated predictions with beige/dark-navy fills").
+
 ### Discussion section (synthesis + limitations) for report.md
 
 Closed the last open item from the earlier gap-analysis: `report.md`
