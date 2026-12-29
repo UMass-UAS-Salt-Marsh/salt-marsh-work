@@ -1,0 +1,7 @@
+type	label	description
+Plat	Platform	Vegetated high-marsh platform (the marsh interior).
+Edge	Edge	Marsh edge, bordering a creek, channel, pond, or upland.
+Ditch	Ditch	Human-made drainage ditch.
+Creek	Creek	Natural tidal creek or channel.
+Pond	Pond	Salt panne or pond.
+Baro	Barometric reference	Atmospheric-pressure reference logger used for pressure compensation; not a marsh position and excluded from inundation-metrics analysis.

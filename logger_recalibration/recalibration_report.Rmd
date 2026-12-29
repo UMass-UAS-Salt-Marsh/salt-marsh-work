@@ -1,9 +1,9 @@
 ---
 title: "Water Logger Secondary Calibration"
 output: html_document
-date: "2025-09-12"
 params:
-   site: "RED"
+   site: "wel"
+   date_deployed: "2022_10_19"
 ---
 
 
@@ -17,7 +17,6 @@ library(tidyverse)
 library(readr)
 library(readxl)
 library(VulnToolkit)
-library(mblm)
 library(purrr)
 library(pracma) # This is used to find peaks accurately
 library(ggplot2) # This is to plot data
@@ -28,7 +27,7 @@ library(sf)
 root.dir <- here::here()
 knitr::opts_knit$set(root.dir = root.dir)
 
-# Convert params list to objects 
+# Convert params list to objects
 for(n in names(params))
    assign(n, params[[n]])
 
@@ -38,44 +37,38 @@ for(n in names(params))
 
 
 # Source all R files in /R
-a <- list.files("R/", pattern = "\\.[Rr]$", full.names = TRUE) |> 
+a <- list.files("R/", pattern = "\\.[Rr]$", full.names = TRUE) |>
    lapply(source)
 
-
+pathtools::set_path_scheme("inundation_metrics/paths.yml")
 
 sites <- readr::read_tsv("inundation_metrics/Data/sites.txt", show_col_types = FALSE) |>
    select(site, site_name)
 
-sites$site <- toupper(sites$site)
-sites$site[sites$site == "RR"] <- "RED"
-
-selected_sites <- c("RED", "OTH", "WES", "WEL") 
-sites <- sites[match(selected_sites, sites$site), ]
-sites$deployment_file_name <- c("15Sep2022_RED_Deployments.csv",
-                                "OTH_LoggerArray_Pull.csv",
-                                "15Aug2022_WES_ArrayDataSheet.csv",
-                                "19Oct2022_WEL_Array_withFloodingMetrics.csv")
-
-stopifnot(is.character(site), length(site)  == 1)
-site <- toupper(site)
-
-
+# `site` is the lowercase code shared by the lidar and hydrology
+# pipelines (matching paths.yml and the sites_data_root layout, e.g.
+# "wel", "rr"); `site_name` is its human-readable full name, used in
+# this report's title.
+stopifnot(is.character(site), length(site) == 1)
+site <- tolower(site)
 stopifnot(site %in% sites$site)
 
-i <- which(sites$site == site)
-site_name <- sites$site_name[i]
+site_name <- sites$site_name[sites$site == site]
 min_depth <- 0.1
+
+# Canonical logger-type lookup, see inundation_metrics/Data/types.txt
+# and canonicalize_logger_type().
+type_synonyms <- readr::read_tsv("inundation_metrics/Data/type_synonyms.txt",
+                                 show_col_types = FALSE)
 ```
 
 
 ```{r process data, include=FALSE}
-site <- sites$site[i]
+calibrated_dir <- pathtools::get_path("calibrated_dir", site = site,
+                                      date_deployed = date_deployed)
+deployment_file <- resolve_deployment_file(site, date_deployed)
 
-site_data_dir <- file.path("inundation_metrics/Data/", site)
-calibrated_dir <- file.path(site_data_dir, "Calibrated Data")
-deployment_file <- file.path(site_data_dir, sites$deployment_file_name[i])
-
-deployments <- read_water_logger_deployments(deployment_file)
+deployments <- read_water_logger_deployments(deployment_file, type_synonyms)
 
 
 results <- find_common_high_tides(calibrated_dir, deployments, min_depth = min_depth)
@@ -84,12 +77,22 @@ common_high_tides <- results$common_high_tides
 selected_files    <- results$selected_files
 all_peak_times    <- results$all_peak_times
 
-# Run folder processor
-d <- assess_water_logger_errors(calibrated_dir, deployments, common_high_tides, min_depth = min_depth)
+# The final summary table is built by 01_quantify_recalibration.R and
+# written next to the source data -- read it rather than recomputing
+# it here via assess_water_logger_errors()/prep_spatial_data().
+analysis_dir <- pathtools::get_path("analysis_dir", site = site,
+                                    date_deployed = date_deployed)
+summary_file <- file.path(analysis_dir, "recalibration_summary.csv")
 
+if (!file.exists(summary_file)) {
+   stop("recalibration_summary.csv not found at ", summary_file,
+       ". Run logger_recalibration/01_quantify_recalibration.R for ",
+       "this site/deployment first.")
+}
 
-# add lat lon and drop sites with NA
-spatial <- prep_spatial_data(d, deployments)
+spatial <- readr::read_csv(summary_file, show_col_types = FALSE,
+                           col_types = readr::cols(serial = readr::col_character()))
+spatial <- arrange(spatial, desc(sd_wse_diff))
 
 
 # Table of loggers and their errors
@@ -101,7 +104,7 @@ spatial |>
 # Number of common high tides: `r length(common_high_tides)`  
 ```
    
-## `r site_name`  
+## `r site_name`: `r date_deployed`  
 
 
 Min,Mean, Max number of high tides with sufficient depth:
@@ -121,12 +124,19 @@ over estimation.
    
 The size of the circle corresponds to the standard deviation (SD) in the
 difference with large circles indicating more variation.   SD ranged from
-`r  min(spatial$sd_wse_diff, na.rm = TRUE) |> signif(4)` 
+`r  min(spatial$sd_wse_diff, na.rm = TRUE) |> signif(4)`
 to
 `r  max(spatial$sd_wse_diff, na.rm = TRUE) |> signif(4)`.
-   
-   
-   
+
+A small (2px) marker is overlaid on top of some circles to show whether
+that logger would get an elevation correction: a black dot means yes (it
+met the criteria below and isn't blocked); a solid red dot means it met
+the criteria but is blocked from a correction anyway; a hollow red ring
+means it's blocked but wouldn't have met the criteria regardless. No
+marker means it neither met the criteria nor is blocked.
+
+
+
 ```{r interactive map, echo=FALSE, cache=FALSE}
    
    # This plots spatial logger error (red means mean_wse_diff is closer to 0):
@@ -153,12 +163,16 @@ at the identified common high tides.
 ---------------
    
 ```{r high tides all loggers, echo = FALSE, out.width = "100%", fig.height=7}
-   # This plots all files projected against common high tide times (2 day time frame):
-   start <- min(deployments$date_time_deployed)
+   # This plots all files projected against common high tide times (2 day
+   # time frame). na.rm handles loggers with a blank deployed time (e.g.
+   # PEG's 2025_10_28 deployment has a few) that would otherwise make
+   # min() return NA and drop the whole window.
+   start <- min(deployments$date_time_deployed, na.rm = TRUE)
    end <-  start + lubridate::make_difftime(2 * 3600 * 24, units = "days")
    
-   p3 <- plot_all_loggers_with_high_tides(calibrated_dir, common_high_tides, 
-                                          start, end, min_depth = min_depth) +
+   p3 <- plot_all_loggers_with_high_tides(calibrated_dir, common_high_tides,
+                                          deployments, start, end,
+                                          min_depth = min_depth) +
       theme(
          axis.title.x = element_blank(), 
          axis.text.x = element_blank(),  
@@ -180,10 +194,36 @@ to include a record in the calculations.
    
 The mean and standard deviation between a loggers water surface elevation and
 the consensus water surface elevation across all high tides where the logger
-reported a depth of at least `r min_depth` meters.
+reported a depth of at least `r min_depth` meters, sorted by SD diff.
+(descending).
+
+* `serial` — logger serial number.
+* `mean_wse_diff` — mean difference between this logger's water
+  surface elevation and the consensus elevation, across retained
+  common high tides.
+* `sd_wse_diff` — standard deviation of that difference.
+* `ratio` — `abs(mean_wse_diff) / sd_wse_diff`, the magnitude of the
+  difference in SD units.
+* `n` — number of common high tides retained for this logger.
+* `candidate` — `TRUE` if `n` and `ratio` both clear this project's
+  thresholds for an elevation correction (see the top-level README's
+  "Method" section); still requires a manual geographic-pattern check
+  before acting on it.
+* `blocked` — `TRUE` if this logger is listed in this deployment's
+  `do_not_recalibrate.csv` file, overriding `candidate` regardless of
+  its value.
+* `type`, `lat`, `lon`, `easting`, `northing` — logger metadata from
+  the deployment file.
+
+See "Map of logger difference and standard deviation" above for what
+the map's black/red markers mean in terms of `candidate`/`blocked`.
 
 ```{r table}
-knitr::kable(spatial)
+spatial |>
+   select(-site, -deployment_date, -min_tide_fraction, -use) |>
+   mutate(candidate = ifelse(candidate, "TRUE", ""),
+          blocked = ifelse(blocked, "TRUE", "")) |>
+   knitr::kable()
 
 ```
 

@@ -14,7 +14,7 @@
 find_high_tides <- function(file, deployments, min_depth) {
    
    # Load with headers
-   data <- read_water_logger_data(file, deployments)
+   data <- process_logger(file, deployments)
    
    # Identify datetime and depth columns
    # Datetime column always 2nd column

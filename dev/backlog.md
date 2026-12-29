@@ -21,6 +21,19 @@ here (the worklog is the durable record of what happened).
 
 - **check output pixel alignment**  make sure it snaps to origin
 
+- **Resample lidar/orthophoto ground sources to a coarser resolution
+  before sink-filling.** `resolve_ground_source()`
+  (`R/resolve_ground_source.R`, added 2026-12-18) returns `"csf"`/
+  `"photo_dem"` rasters at their native resolution -- confirmed during
+  smoke-testing that an `rr` orthophoto DEM is ~2.3 cm/px (~2.8
+  billion cells), which `fill_sinks()` would be slow and memory-heavy
+  on directly. The USGS source (what's actually in use right now) is
+  already coarse (~0.5 m/px) so this doesn't block current work, but
+  before running `"csf"` or `"photo_dem"` through sink-fill, add a
+  resampling step (`terra::aggregate()` or `terra::resample()` to a
+  target cell size) to `resolve_ground_source()` or as a
+  preprocessing step in the driver.
+
 - **Burn flow lines under roads before sink-filling.** `fill_sinks()`
   (`R/fill_sinks.R`, added 2026-09-16) fills whatever raster it's
   given, with no assumption about roads/culverts/bridges. Real DTMs

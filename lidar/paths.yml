@@ -249,7 +249,7 @@ paths:
 # for now (declared, no `values:`) -- a firmer list can be added once
 # convenient.
 parameters:
-  site: [rr, oth, wel, nor, peg, bar, esx, wes]
+  site: [rr, oth, wel, nor, peg, bar, esx, wes, ess]
   date:
   target_epsg:
   csf_threshold:

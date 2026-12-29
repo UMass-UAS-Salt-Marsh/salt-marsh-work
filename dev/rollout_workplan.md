@@ -8,8 +8,7 @@ this will need to be reconciled against.
 This file tracks only the **currently active, still-open** work.
 For how the pipeline works (stages, functions, data flow), see
 [`lidar/ARCHITECTURE.md`](../lidar/ARCHITECTURE.md). For dated
-history of what was done, found, and decided, see `worklog.md` /
-`worklog-archive.md`.
+history of what was done, found, and decided, see `worklog.md`.
 
 ## Active: site rollout
 

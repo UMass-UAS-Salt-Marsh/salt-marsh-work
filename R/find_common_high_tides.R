@@ -27,11 +27,16 @@ find_common_high_tides <- function(calibrated_dir, deployments, min_depth,
 
    
    
-   # Step 2: list all files
-   files <- list.files(calibrated_dir, pattern = "\\.xlsx$", full.names = TRUE)
+   # Step 2: list all files (extension varies by site -- xlsx or csv)
+   files <- list.files(calibrated_dir, pattern = "\\.(xlsx|csv)$",
+                       ignore.case = TRUE, full.names = TRUE)
 
-   # Step 3: match by exact serial number at the start of filename
-   selected_files <- files[basename(files) %in% paste0(lowest_serials, "_cal.xlsx")]
+   # Step 3: match by serial number at the start of filename (the
+   # rest of the basename -- "_cal", "_calSalt", "_Baro_cal", etc. --
+   # isn't standardized across deployments, so match on the leading
+   # serial only, same as read_logger()/process_logger() do)
+   selected_files <- files[substring(basename(files), 1, 8) %in%
+                              lowest_serials]
 
    all_peak_times <- lapply(selected_files, function(file) {
      

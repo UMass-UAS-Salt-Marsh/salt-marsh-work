@@ -55,6 +55,11 @@ docs
 /rmd/*.html
 /logger_recalibration/*.html
 
+# Figures exported alongside a rendered Rmarkdown report, or by a
+# report-figure script such as 07_report_figures.R
+/inundation_metrics/*.png
+/inundation_metrics/predicted_maps/
+
 # Calibrated hydrology files
 inundation_metrics/Data/*/Calibrated*
 
@@ -63,6 +68,12 @@ inundation_metrics/Data/*/Calibrated*
 
 # Mac OS file
 .DS_Store
+
+# Windows thumbnail cache
+Thumbs.db
+
+# Rendered handoff copies of report.md (regenerable via rmarkdown::render())
+/inundation_metrics/*.docx
 
 # Claude Code local settings (per-user, machine-specific paths)
 .claude/

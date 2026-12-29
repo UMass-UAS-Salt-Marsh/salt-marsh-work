@@ -1,0 +1,169 @@
+# Path configuration for the inundation-metrics pipeline, read via
+# pathtools::path_scheme() / get_path(). Mirrors lidar/paths.yml's
+# structure but is kept separate -- hydrology and lidar are
+# organizationally distinct topics per CLAUDE.md, even though
+# `sites_data_root` overlaps between the two. See dev/workplan.md,
+# "five-site-hydrology" plan, Phase 0, and dev/worklog.md for the
+# decision.
+#
+# `date_deployed` is deliberately NOT enumerated as a parameter
+# below: a site can have more than one deployment on record (PEG
+# currently has both "2023_08_03" and "2025_10_28"), so the set of
+# dates is discovered on disk per site via list_deployment_dates(),
+# not declared here.
+
+paths:
+
+  # ---------------------------------------------------------------------
+  # Roots
+  # ---------------------------------------------------------------------
+  sites_data_root: "U:/projects/uas_veg/sites"
+
+  # ---------------------------------------------------------------------
+  # Water-logger deployment templates -- per the data-layout
+  # convention: {sites_data_root}/{site}/water_logger/{date_deployed}/
+  # {raw,calibrated}/, with one exactly-named deployment file per
+  # deployment folder.
+  # ---------------------------------------------------------------------
+  water_logger_root:
+    template: "{@sites_data_root}/{site}/water_logger"
+    type: dir
+
+  deployment_dir:
+    template: "{@water_logger_root}/{date_deployed}"
+    type: dir
+
+  calibrated_dir:
+    template: "{@deployment_dir}/calibrated"
+    type: dir
+
+  raw_dir:
+    template: "{@deployment_dir}/raw"
+    type: dir
+
+  # Per-deployment destination for logger-recalibration output -- a
+  # sibling of calibrated_dir/raw_dir, not combined across
+  # deployments and not committed to the repo. See dev/workplan.md,
+  # "five-site-hydrology" plan, Phase 1.
+  analysis_dir:
+    template: "{@deployment_dir}/analysis"
+    type: dir
+
+  # The deployment-info file's native name is fixed, but its
+  # extension (csv or xlsx) varies by deployment -- resolved by
+  # trying both in resolve_deployment_file(), since pathtools has no
+  # alternate-extension mechanism.
+  deployment_file_csv:
+    template: "{@deployment_dir}/{site}_{date_deployed}_deployments.csv"
+    type: file
+  deployment_file_xlsx:
+    template: "{@deployment_dir}/{site}_{date_deployed}_deployments.xlsx"
+    type: file
+
+  # Optional per-deployment list of loggers that should never get an
+  # elevation correction even if assess_water_logger_errors() flags
+  # them as a candidate. Most deployments don't have one yet -- see
+  # read_do_not_recalibrate().
+  do_not_recalibrate_file:
+    template: "{@deployment_dir}/{site}_{date_deployed}_do_not_recalibrate.csv"
+    type: file
+
+  # Elevation-corrected counterpart to deployment_file_csv, written by
+  # recalibrate() once a deployment's recalibration_parameters_file
+  # says recalibration_complete: true and no_recalibration: false --
+  # see write_recalibrated_deployments() and dev/workplan.md, Phase 7.
+  recalibrated_deployment_file:
+    template: "{@deployment_dir}/{site}_{date_deployed}_recalibrated.csv"
+    type: file
+
+  # Per-deployment recalibration flags -- no site/date prefix, since
+  # deployment_dir already scopes that. See
+  # read_recalibration_parameters().
+  recalibration_parameters_file:
+    template: "{@deployment_dir}/recalibration_parameters.yml"
+    type: file
+
+  # ---------------------------------------------------------------------
+  # Sink-fill outputs -- see resolve_ground_source() / fill_sinks() and
+  # dev/workplan.md's Phase 3. Filed under sites_data_root rather than
+  # the lidar scratch drive (which the usgs/photo_dem ground sources
+  # don't depend on, and which isn't always mounted), keyed by
+  # `ground_source` so different methods/variants for the same site
+  # don't collide (e.g. "usgs", "photo_dem_spring_hesai",
+  # "csf_2022_05_14").
+  # ---------------------------------------------------------------------
+  sink_fill_dir:
+    template: "{@sites_data_root}/{site}/hydrology/sink_fill"
+    type: dir
+  filled_ground_raster:
+    template: "{@sink_fill_dir}/filled_{ground_source}.tif"
+    type: file
+  fill_height_raster:
+    template: "{@sink_fill_dir}/fill_height_{ground_source}.tif"
+    type: file
+
+  # Manually digitized road/culvert breach lines -- see
+  # read_road_breaches()/breach_roads() and dev/breach_roads.md. A
+  # site with no crossings to breach simply has no file here;
+  # read_road_breaches() warns and skips breaching rather than
+  # erroring.
+  road_breaches_file:
+    template: "{@sites_data_root}/{site}/hydrology/{site}_breaches.gpkg"
+    type: file
+
+  # ---------------------------------------------------------------------
+  # Per-site raster predictions of an inundation metric from its
+  # best-fit regression model (dev/workplan.md's elevation/sink-fill
+  # regression revisit, Phase 3) -- a sibling of sink_fill_dir, not
+  # nested under it, since these are a distinct derived product (model
+  # predictions) rather than another sink-fill output. Keyed by
+  # `ground_source` for the same reason sink_fill_dir is, and by
+  # `metric` (the response column name, e.g.
+  # "Proportion_Time_Inundated") since one site has one predicted
+  # raster per retained metric.
+  # ---------------------------------------------------------------------
+  metric_dir:
+    template: "{@sites_data_root}/{site}/hydrology/metrics"
+    type: dir
+  predicted_metric_raster:
+    template: "{@metric_dir}/predicted_{metric}_{ground_source}.tif"
+    type: file
+
+  # Companion to predicted_metric_raster: 1 where a cell's
+  # predictor(s) fall outside the range observed at that site's
+  # loggers (the model is extrapolating there), 0 where they don't,
+  # NA outside the site footprint. See flag_extrapolated_cells().
+  extrapolation_flag_raster:
+    template: "{@metric_dir}/extrapolated_{metric}_{ground_source}.tif"
+    type: file
+
+  # A colleague's per-site vegetation-classification map
+  # (map_{site}_{id}_all.tif, categorical/color-table raster) --
+  # {id} varies unpredictably by site, so resolve_veg_class_map()
+  # globs within this directory rather than templating the filename.
+  veg_maps_dir:
+    template: "{@sites_data_root}/{site}/maps"
+    type: dir
+
+# ---------------------------------------------------------------------
+# Parameter declarations
+# ---------------------------------------------------------------------
+# `site` uses the lowercase codes shared by the lidar and hydrology
+# pipelines, matching both the on-disk convention under
+# sites_data_root and the `site` column in
+# inundation_metrics/Data/sites.txt -- see CLAUDE.md "Data
+# conventions". `date_deployed` is declared but left unconstrained
+# (discovered on disk, not enumerated here -- see note above).
+parameters:
+  site: [rr, oth, wel, peg, wes, ess]
+  date_deployed:
+  # Free-form label identifying a sink-fill ground-raster variant --
+  # not enumerated, since it combines a resolve_ground_source()
+  # `method` with an optional disambiguator (flight date or
+  # photo_dem_source). See resolve_ground_source() in R/.
+  ground_source:
+  # An inundation-metric response column name (e.g.
+  # "Proportion_Time_Inundated") -- not enumerated, since the set of
+  # metrics retained for regression has already changed once (see
+  # dev/workplan.md) and may again.
+  metric:

@@ -1,15 +1,5 @@
-# Work plan — lidar elevation & vegetation strata
+# Work plan
 
-This file tracks only the **currently active, still-open** work.
-For how the pipeline works (stages, functions, data flow), see
-[`lidar/ARCHITECTURE.md`](../lidar/ARCHITECTURE.md). For dated
-history of what was done, found, and decided, see `worklog.md` /
-`worklog-archive.md`.
-
-The site-rollout plan is sidelined for now in `dev/rollout_workplan.md`.
-Known issues/future tasks not currently active are tracked in
-`dev/backlog.md`.
-
-## Active plan
-
-No plan is currently active.
+Scratch space for the currently active plan. One plan at a time —
+this file is overwritten when new work begins. See `dev/worklog.md`
+for the durable record of what was actually done.
