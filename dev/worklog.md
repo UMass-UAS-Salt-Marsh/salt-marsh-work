@@ -18,6 +18,56 @@ reading it in full.
 
 ## 2026-12-29 — branch five-site-hydrology
 
+### Beige-floor treatment extended to the remaining two metrics
+
+User asked whether Wet_75_Percentile_Depth and Median_Time_Inundated
+had similarly wasted color-scale range. Checked both metrics' shared
+predicted-raster limits:
+
+- Wet_75_Percentile_Depth: shared limits -0.81 to 1.85, ~3.7% of
+  cells negative -- same character as Percentile_95_Depth (logically
+  non-negative; negative tail eats a disproportionate scale share).
+  Beige floor applied.
+- Median_Time_Inundated: a bigger problem than a natural bound.
+  Shared limits were -14.2 to **155.3 hours**, driven almost entirely
+  by Westport (its own p99/max is 155 hours; every other site tops
+  out under 15), and Westport's elevation model for this metric is
+  the one case in the whole report that isn't even statistically
+  significant (p = 0.62, Table 1). Its wild, meaningless extrapolation
+  was stretching the shared scale so far that the other four sites'
+  real variation was likely close to invisible.
+
+Asked the user how to handle the Westport/duration problem
+specifically (exclude it from the shared-limit calculation, flag an
+upper bound like the proportion metric, or leave it) and whether to
+add the beige floor to both remaining metrics. Chose: exclude
+Westport from the limit calculation (recommended option) for both
+questions.
+
+Implementation in `07_report_figures.R`:
+
+- `metric_fill_limits()` gained a `limit_sites` argument (defaults to
+  all five); the per-metric loop now passes `setdiff(sites, "wes")`
+  only for `Median_Time_Inundated`. Westport's own panel still
+  renders against the resulting tighter scale via the existing
+  `oob = scales::squish` -- it just reads as the ramp's darkest
+  color almost everywhere, which is an intentional visual flag given
+  the non-significant model behind it, not a bug.
+- `make_fill_scale()`'s dispatch extended: `Wet_75_Percentile_Depth`
+  and `Median_Time_Inundated` now get the same `valid_range = c(0,
+  Inf)` beige-floor treatment already used for `Percentile_95_Depth`;
+  `Proportion_Time_Inundated` keeps its separate beige/dark-navy
+  bounded treatment. Every metric now goes through
+  `make_bounded_fill_scale()` (the old plain-ramp fallback branch is
+  unreachable now, left in place defensively).
+- Re-ran the script, checked the Median_Time_Inundated and Wet_75_
+  Percentile_Depth appendix composites and confirmed Percentile_95_
+  Depth/Proportion_Time_Inundated were unchanged. Updated the A2.2/
+  A2.3 captions in `report.md` to describe the beige floor and,
+  for A2.2, the Westport exclusion and why. Linted clean before
+  committing ("Extend beige-floor treatment to remaining metrics;
+  tighten Westport's duration scale").
+
 ### Out-of-range color treatment for the predicted-metric maps
 
 Follow-up to the raster-map figures: the user noticed Percentile_95_
