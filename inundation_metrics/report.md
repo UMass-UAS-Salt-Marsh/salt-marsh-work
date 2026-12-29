@@ -36,13 +36,13 @@ highest observed tide. This eliminated lower high tides where
 empirically there seemed to be less consistency among the loggers.
 
 Across this set of highest high tides we then calculated a consensus
-elevation across all loggers at each date-time. For each
-logger we calculated the mean difference from the consensus (across times)
-and the standard deviation in the difference. Finally, we considered for
-recalibration only those loggers with at least 10 retained common
-high tides, and where the absolute mean difference was at least 1.5 times
-the standard deviation. These were loggers that were consistent in their bias
-across multiple observations.
+elevation across all loggers at each date-time. For each logger we
+calculated the mean difference from the consensus (across times)
+and the standard deviation in the difference. Finally, we considered
+for recalibration only those loggers with at least 10 retained common
+high tides, and where the absolute mean difference was at least 1.5
+times the standard deviation. These were loggers that were consistent
+in their bias across multiple observations.
 
 Finally we mapped both the mean difference and the standard deviation
 and looked for areas where real differences in high tide height
