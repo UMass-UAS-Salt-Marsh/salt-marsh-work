@@ -192,8 +192,20 @@ limited to that 31%). Predicted values outside a metric's valid range
 should be interpreted with this caveat in mind rather than taken at
 face value.
 
-\[figure: predicted-metric raster map(s) \-\- selection and layout
-still to be decided\]
+![Predicted 95th percentile depth across all five sites, with a locus map](predicted-maps-Percentile_95_Depth.png)
+
+**Figure.** Predicted 95th percentile depth (m, relative to each
+site's logger datum) across all five site footprints, from the
+elevation-only model; the sixth panel shows where the five sites
+are located. Color is shared across all five site panels, so
+magnitudes are directly comparable site to site; a few extreme
+cells are squished to the scale's endpoints rather than stretching
+it. The stippled overlay marks cells flagged as extrapolated \--
+elevations outside the range sampled by that site's loggers \--
+which tend to follow tidal creek channels and other landscape
+features not well represented in the logger network. Maps for the
+other three metrics, and standalone single-site versions of all
+four metrics, are in Appendix A2.
 
 ### Comparison with Vegetation Classification
 
@@ -343,3 +355,36 @@ favoring the two-predictor fit.
 
 *Table A1. Full per-model coefficients, AIC, and fit statistics for
 both candidate predictor sets, all five sites, all four metrics.*
+
+### A2. Predicted-metric raster maps
+
+The main text's figure shows one metric (95th percentile depth)
+across all five sites. The same five-site layout for the other
+three retained metrics is below, for the full report's author to
+draw on if additional maps are wanted.
+
+![Predicted proportion of time inundated across all five sites](predicted-maps-appendix-Proportion_Time_Inundated.png)
+
+**Appendix figure A2.1.** Predicted proportion of time inundated,
+all five sites; stippling and color scale follow the same
+conventions as the main-text figure.
+
+![Predicted median duration of inundation events across all five sites](predicted-maps-appendix-Median_Time_Inundated.png)
+
+**Appendix figure A2.2.** Predicted median duration of inundation
+events (hours), all five sites.
+
+![Predicted 75th percentile wet depth across all five sites](predicted-maps-appendix-Wet_75_Percentile_Depth.png)
+
+**Appendix figure A2.3.** Predicted 75th percentile wet depth (m),
+all five sites.
+
+![Predicted 95th percentile depth across all five sites](predicted-maps-appendix-Percentile_95_Depth.png)
+
+**Appendix figure A2.4.** Predicted 95th percentile depth (m), all
+five sites \-\- the same metric as the main-text figure, without the
+locus-map panel.
+
+Standalone PNGs for all twenty site/metric combinations (including
+the five shown in the main-text figure) are under
+`inundation_metrics/predicted_maps/`.
