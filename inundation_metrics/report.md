@@ -91,7 +91,7 @@ of this report.*
 For each of the five sites, we fit a separate linear regression of
 each of four inundation metrics (proportion of time inundated, median
 duration of inundation events, 75th percentile wet depth, and 95th
-percentile depth) against ground elevation. At the four sites where
+percentile depth) against ground elevation. At all five sites, where
 it had been measured, we also fit a second candidate model adding
 sink-fill depth as a second predictor, to test whether it explained
 inundation patterns beyond elevation alone. Sink-fill depth is the
@@ -163,12 +163,12 @@ For every site and metric, we used the elevation-only model
 to predict that metric across the entire site footprint from a
 bare-earth elevation raster, producing a continuous map of predicted
 inundation for each metric. Because these predictions extrapolate
-beyond the range of elevations sampled by loggers we also produced a
+beyond the range of elevations sampled by loggers, we also produced a
 binary raster marking, cell by cell, whether the prediction was an 
 extrapolation.
 
 This flag doesn't guarantee that the extrapolated prediction is accurate
-or even reasonable, for example the proportion-of-time-inundated
+or even reasonable, for example at Red River the proportion-of-time-inundated
 predictions include values outside the valid \[0, 1\] range, including
 in some cells that were not flagged as extrapolated (about 31% of the
 site's cells were flagged, but out-of-range predictions were not
