@@ -1,3 +1,12 @@
+2026-12-29
+==========
+
+*   New `07_report_figures.R`: renders predicted-metric raster-map
+    figures for `inundation_metrics/report.md` (one panel per site,
+    shared color scale, a stippled overlay marking extrapolated
+    cells), plus standalone single-site PNGs for every site/metric
+    combination.
+
 2026-12-28
 ==========
 
