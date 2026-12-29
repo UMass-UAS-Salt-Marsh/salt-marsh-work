@@ -200,8 +200,7 @@ still to be decided\]
 We compared the four retained metrics against the three vegetation
 classes predicted by U-Net modeling: Low marsh, Intermediate marsh,
 and High marsh. Before conducting regression analysis, we dropped
-the 80th percentile depth metric and the median inundation level
-metric. We dropped the 80th percentile depth metric because many
+two metrics. We dropped the 80th percentile depth metric because many
 loggers were not submerged at least 80% of the time and thus were
 assigned a zero, leveling out real differences among the loggers'
 inundation patterns and making this metric not very informative. We
