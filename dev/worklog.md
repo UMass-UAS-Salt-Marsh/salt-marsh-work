@@ -18,6 +18,58 @@ reading it in full.
 
 ## 2026-12-29 — branch five-site-hydrology
 
+### Discussion section (synthesis + limitations) for report.md
+
+Closed the last open item from the earlier gap-analysis: `report.md`
+ended abruptly after Table A1 with nothing tying the elevation/
+ponding regression and the vegetation-classification regression
+together, and no limitations discussion. Agreed scope with the user:
+synthesis + limitations only, no recommendations section (left to the
+full report's author, like the other deferred gap items).
+
+Wrote the outline to `dev/workplan.md` first and got sign-off before
+drafting prose. Added a new `## Discussion` section (between
+"Comparison with Vegetation Classification" and "## Appendix") with
+two subsections:
+
+- **Synthesis across the two regressions**: elevation is the
+  dominant explanatory variable in both analyses (per-site elevation
+  models fit well at four of five sites; the vegetation-class
+  ordering Low > Intermediate > High marsh likely reflects the same
+  elevation gradient). Median duration of inundation events is
+  flagged as the one metric weak or absent in *both* analyses
+  (weakest elevation fit at Peggotty Beach, no significant elevation
+  relationship at all at Westport, zero vegetation-class
+  relationship) — two independent analyses agreeing is stronger
+  evidence of a non-elevation driver (local drainage, creek
+  proximity, tidal asymmetry) than either alone.
+- **Limitations**: raster extrapolation coverage (verified the
+  flagged-cell fraction is identical across all four metrics at a
+  given site, since extrapolation depends only on the shared
+  `Elevation` predictor's training range, not the response — ranges
+  24-35% across the five sites) and its already-documented caveat
+  (Red River's out-of-range predictions aren't limited to flagged
+  cells); the two weak-fitting sites (Peggotty Beach, Westport) and
+  why predictions there deserve more caution; the elevation-only
+  model's blind spot (sink-fill never significant; a deployment-
+  season covariate was spot-checked at Westport earlier this session
+  and found inconclusive, so it was not pursued or added to any
+  model); and the vegetation regression's reliance on a single
+  predicted U-Net classification map per site plus the pooling
+  caveat already illustrated by the supplementary figure.
+
+Checked the new prose against project conventions before committing:
+wrapped to 72 columns, em-dashes escaped (`\--`), numbers under 10
+spelled out in prose (table/p-value/R²/percentile-ordinal digits
+exempt), no contractions, no double spaces. Committed in one commit
+("Add discussion section tying regressions together and listing
+limitations").
+
+This closes out the report.md gap-analysis items the user chose to
+address (2 and 4); items 1, 3, and 5 (intro/background,
+vegetation-classification methods, forward-looking/application
+section) remain explicitly deferred to the full report's author.
+
 ### Predicted-metric raster-map figures for report.md
 
 Built `inundation_metrics/07_report_figures.R` and used it to fill in
