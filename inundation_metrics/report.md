@@ -91,8 +91,8 @@ of this report.*
 For each of the five sites, we fit a separate linear regression of
 each of four inundation metrics (proportion of time inundated, median
 duration of inundation events, 75th percentile wet depth, and 95th
-percentile depth) against ground elevation. At all five sites, where
-it had been measured, we also fit a second candidate model adding
+percentile depth) against ground elevation. At each site we also fit
+a second candidate model adding
 sink-fill depth as a second predictor, to test whether it explained
 inundation patterns beyond elevation alone. Sink-fill depth is the
 depth required to fill any depressions in the landscape; we included
@@ -101,17 +101,13 @@ in the platform to retain water after the tide had receded.
 
 ### Why sink-fill depth was dropped
 
-Across all 20 site-by-metric fits where sink-fill depth was
-available, its coefficient was never a statistically significant
-predictor (p-values ranged from 0.12 to 0.92). In the few cases where
+Across all 20 site-by-metric fits, the sink-fill coefficient was never a statistically significant
+predictor (p-values ranged from 0.12 to 0.92). In the two cases where
 adding it nominally improved the Akaike Information Criterion (AIC),
-the improvement was either marginal (e.g. Peggotty Beach's 95th
-percentile depth model, where AIC improved by only 0.55) or an
-artifact of a difference in the data used to fit the two models
-rather than of sink-fill depth explaining additional variation (e.g.
-Essex Bay's 75th percentile wet depth model, where rows with missing
-sink-fill measurements were silently dropped from the two-predictor
-fit, so the comparison was not between models fit to the same data).
+the improvement was either marginal or an artifact: Peggotty Beach's 95th
+percentile depth model's AIC improved by only 0.55; and Essex Bay's 75th percentile wet depth model had rows with missing
+sink-fill measurements that were dropped from the two-predictor
+fit, making the AIC comparison inappropriate.
 
 On this basis we adopted the elevation-only model as the final model
 for every site and metric, including the raster predictions
