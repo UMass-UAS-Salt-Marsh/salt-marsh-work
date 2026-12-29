@@ -18,35 +18,37 @@ discrepancies are caused by an error in the recorded logger elevation
 or a miscalibration of the loggers, that can be corrected by adjusting
 the logger elevations.
 
-We first used a subset of the 5 lowest elevation loggers, those
-that are consistently under water, to identify common high tides.
-For each logger high tide was \[identified how\] and if at least
-3 of the 5 highest loggers all agreed on the time of the local
-maximum we considered it a high tide.  For each high tide we used
-the high tide reading as well as 2 readings before and after for
-a total of 5 different times observations over a 40 minute period.
-We then filtered all of these observations across many high tides
-to just the subset that reached at least 90% of the elevation of the
-highest observed high tide.  This eliminated lower high tides where
-empirically there seemed to be less consistency among the loggers.
+We first used a subset of the 5 lowest elevation loggers, those that
+are consistently under water, to identify common high tides.  For each
+logger high tide was \[identified how\] and if at least 3 of those
+same 5 loggers agreed on the time of the local maximum we considered
+it a high tide.  For each high tide we used the high tide reading as
+well as 2 readings before and after for a total of 5 different times
+observations over a 40 minute period.  We then filtered all of these
+observations across many high tides to just the subset that reached
+at least 90% of the elevation of the highest observed high tide.
+This eliminated lower high tides where empirically there seemed to
+be less consistency among the loggers.
 
 Across this set of high, high tides we then calculated a consensus
-high tide across all loggers for each date and time.  For each logger
-we calculated the mean difference from the consensus and the standard
-deviation in the difference.  Finally, we considered for recalibration
-only those loggers where the absolute mean difference was at least 1.5
-times the standard deviation.  These were loggers that were consistent
-in their bias across multiple high tides.
+high tide across all loggers for each date and time.  For each
+logger we calculated the mean difference from the consensus and the
+standard deviation in the difference.  Finally, we considered for
+recalibration only those loggers with at least 10 retained common
+high tides where the absolute mean difference was at least 1.5 times
+the standard deviation.  These were loggers with enough high tides
+retained to trust the estimate, and that were consistent in their
+bias across those high tides.
 
-Finally we mapped both the mean difference and the standard
-deviation and looked for areas where real differences in high tide
-height might explain the observed pattern. These were areas where
-multiple nearby loggers predicted a lower water surface elevation
-and it felt subjectively possible that the area could be lower
-due to being high in the tideshed or behind a tidal restriction.
-These loggers were excluded from the elevation calibration to avoid
-erasing real differences. For the loggers that met the 1.5 absolute
-mean difference / standard deviation threshold and were not excluded
+Finally we mapped both the mean difference and the standard deviation
+and looked for areas where real differences in high tide height
+might explain the observed pattern. These were areas where multiple
+nearby loggers predicted a lower water surface elevation and it
+felt subjectively possible that the area could be lower due to being
+high in the tideshed or behind a tidal restriction.  These loggers
+were excluded from the elevation calibration to avoid erasing real
+differences. For the loggers that met the 10-high-tide / 1.5 absolute
+mean difference / standard deviation thresholds and were not excluded
 due to plausible real biases we adjusted the elevation by the mean
 difference to correct for the apparent bias.
 
