@@ -299,6 +299,80 @@ points, runs comparatively deep at every class. Within any single site,
 from sites with different baseline depths cancels out most of that
 gap in the raw medians.
 
+## Discussion
+
+### Synthesis across the two regressions
+
+Elevation is the dominant explanatory variable in both analyses.
+The per-site elevation-only models explain most of the variation in
+depth and inundation metrics at four of five sites (adjusted
+R<sup>2</sup> 0.67 to 0.93 at Essex Bay, Red River, and Wellfleet
+Bay; 0.59 and 0.73 for 95th percentile depth at Peggotty Beach and
+Westport), and the vegetation-class regression shows the same
+ordering \-\- Low marsh deeper and more inundated than Intermediate
+marsh, which is in turn deeper and more inundated than High marsh
+\-\- for every metric where vegetation class mattered at all. The
+vegetation zonation most likely reflects the same elevation gradient
+the per-site regressions quantify directly, rather than an
+independent signal.
+
+Median duration of inundation events is the one metric that is weak
+or entirely absent in both analyses. It has the weakest elevation
+fit of any metric at Peggotty Beach (adjusted R<sup>2</sup> 0.12)
+and is the only metric with no significant elevation relationship at
+all, at Westport (p = 0.62); it is also the only metric with no
+relationship to vegetation class whatsoever (Table 2). Two
+independent analyses agreeing that this metric is not driven by
+elevation, or by the elevation-correlated vegetation zonation, is
+stronger evidence than either result alone that something else \--
+local drainage, proximity to a tidal creek, or tidal asymmetry \--
+governs how long an individual inundation event lasts.
+
+### Limitations
+
+The raster predictions extrapolate into a meaningful share of each
+site's footprint: roughly 24% to 35% of cells per site are flagged
+as extrapolated, concentrated along tidal creek channels and other
+landscape features the logger network did not sample well. The flag
+is a per-predictor marginal check, not a guarantee of reliability \--
+at Red River some proportion-of-time-inundated predictions fall
+outside the valid \[0, 1\] range even in cells that were not
+flagged. Anyone using the rasters quantitatively, rather than just
+for visual pattern, should treat both flagged and unflagged cells
+with this caveat in mind.
+
+Model fit quality varies a great deal by site. Peggotty Beach's and
+Westport's weaker fits were each traced to a specific cause \-\- a
+cluster of loggers positioned high in the tideshed and excluded from
+recalibration at Peggotty Beach, and the narrowest logger elevation
+range of any site at Westport \-\- but in neither case was the
+retained model changed to address it, since both were diagnostic
+findings rather than grounds for a different model specification.
+Predictions at these two sites, especially for proportion of time
+inundated and median duration of inundation, warrant more caution
+than at the other three.
+
+The retained models are elevation-only. Sink-fill depth, included as
+an index of ponding potential, was never a significant predictor
+(p-values from 0.12 to 0.92 across all 20 fits), so any local
+drainage or micro-topographic effect it might have captured is not
+represented here. Separately, Peggotty Beach and Westport each
+combine two deployment seasons of loggers; a deployment-date
+covariate was tested at Westport as a possible source of
+unexplained variation and found inconclusive (it improved three of
+four metrics but not the one metric that was actually weak), so it
+was not pursued further and is not part of any retained model.
+
+The vegetation-class regression depends on a single predicted
+(U-Net) classification map per site and pools across sites with site
+as a fixed effect, rather than modeling a separate vegetation
+relationship per site. As the supplementary figure shows,
+vegetation classes are unevenly distributed across sites with
+different baseline depths, so a pooled sina plot can look
+misleading on its own \-\- the site-adjusted regression result,
+not an eyeball read of pooled medians, is what should be trusted for
+significance.
+
 ## Appendix
 
 ### A1. Full elevation / sink-fill model table
