@@ -346,6 +346,17 @@ flagged. Anyone using the rasters quantitatively, rather than just
 for visual pattern, should treat both flagged and unflagged cells
 with this caveat in mind.
 
+Logger placement was not designed to comprehensively sample each
+site's full extent. In most sites and years, loggers were
+distributed along several elevation-gradient transects within the
+marsh, which left them somewhat spatially clustered rather than
+spread evenly across the footprint. At Peggotty Beach, for example,
+the predicted-metric maps include areas upslope of two roads that
+likely restrict tidal flow to some degree, but no logger was placed
+in either area, so predictions there rest entirely on extrapolation
+from a logger network that never sampled a tidally-restricted
+regime.
+
 Model fit quality varies a great deal by site. Peggotty Beach's and
 Westport's weaker fits were each traced to a specific cause \-\- a
 cluster of loggers positioned high in the tideshed and excluded from
@@ -376,7 +387,10 @@ vegetation classes are unevenly distributed across sites with
 different baseline depths, so a pooled sina plot can look
 misleading on its own \-\- the site-adjusted regression result,
 not an eyeball read of pooled medians, is what should be trusted for
-significance.
+significance. Loggers are also not distributed evenly among
+vegetation classes within a given site, an artifact of the same
+transect-based placement noted above, so a site's per-class sample
+sizes can be quite unequal even before pooling across sites.
 
 ## Appendix
 
