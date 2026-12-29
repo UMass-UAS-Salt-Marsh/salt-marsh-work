@@ -18,6 +18,33 @@ reading it in full.
 
 ## 2026-12-29 — branch five-site-hydrology
 
+### Logger-placement limitation added to the Discussion section
+
+User-supplied domain knowledge, added as two new points in `report.md`'s
+"Limitations" subsection:
+
+- Loggers were deployed along elevation-gradient transects rather
+  than to comprehensively sample each site's full extent, so they
+  are somewhat spatially clustered. Concrete example given: at
+  Peggotty Beach, the predicted-metric maps include areas upslope of
+  two roads (the same two roads `dev/breach_roads.md`'s
+  `peg_breaches.gpkg` digitizes for sink-fill breaching) that likely
+  restrict tidal flow to some degree, but no logger was placed in
+  either area, so predictions there are pure extrapolation from a
+  network that never sampled a tidally-restricted regime. New
+  paragraph inserted after the existing raster-extrapolation-coverage
+  paragraph.
+- Loggers are also not evenly distributed among vegetation classes
+  within a given site (not just unevenly across sites, which the
+  supplementary figure already covered) -- appended as a sentence to
+  the existing vegetation-class-regression limitation paragraph.
+
+Checked `dev/breach_roads.md` to confirm Peggotty Beach's road count
+(two digitized breach features in `peg_breaches.gpkg`) before writing
+the example. Verified wrap width, em-dash escaping, and no stray
+contractions before committing ("Add logger-placement coverage
+limitation to discussion section").
+
 ### Beige-floor treatment extended to the remaining two metrics
 
 User asked whether Wet_75_Percentile_Depth and Median_Time_Inundated
