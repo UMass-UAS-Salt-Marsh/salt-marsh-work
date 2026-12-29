@@ -48,10 +48,9 @@
 #' Will be one of `"Creek"`, `"Ditch"`, `"Edge"`, `"Plat"`, or
 #' `"Pond"` -- `"Baro"` loggers are excluded before this table is
 #' built.}
-#' \item{`Percentile_80_Depth`, `Percentile_95_Depth`}{The 80th and 90th
-#' percentile of depths recorded by the logger.
-#' `Median_Inundation_Level` this is relative to the logger's elevation,
-#' not sea level.)}
+#' \item{`Percentile_80_Depth`, `Percentile_95_Depth`}{The 80th and 95th
+#' percentile of depths recorded by the logger. This is relative to the
+#' logger's elevation, not sea level.}
 #' \item{`Wet_75_Percentile_Depth`}{The 75th percentile of the depth excluding
 #' times when then logger is not inundated (depth < 0.02). This is relative
 #' to the logger not sea level.}
