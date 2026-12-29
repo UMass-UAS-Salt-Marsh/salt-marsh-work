@@ -149,9 +149,30 @@ Elevation explained relatively little variation in proportion of time
 inundated and median duration of inundation at Peggotty Beach
 (adjusted R<sup>2</sup> of 0.07 and 0.12) and was not a significant
 predictor of median duration of inundation at Westport at all (p =
-0.62). \[XXX \-\- worth a sentence on why these particular
-site/metric combinations are weak \-\- tidal restriction? narrow
-elevation range among loggers? defer until we look at this more\]
+0.62).
+
+Peggotty Beach's weak elevation relationships are largely explained
+by a cluster of loggers positioned high in the tideshed. During
+elevation recalibration (see "Adjusting elevation..." above), 11
+loggers at Peggotty Beach's first deployment, and two more in a later
+deployment, showed a consistent elevation bias judged to be a real
+feature of their position rather than a logger error, and so were
+excluded from recalibration. Refitting the elevation-only models
+without this cluster substantially improves two of the three weak
+metrics (proportion of time inundated: adjusted R<sup>2</sup> 0.07 to
+0.49; median duration of inundation: 0.12 to 0.26), consistent with
+Peggotty Beach being the only one of the five sites with a documented
+tidal restriction (two digitized road/culvert breach lines). The
+published models above retain all loggers, since this was a
+diagnostic check rather than a model-selection decision.
+
+At Westport, elevation explained no significant variation in median
+duration of inundation (p = 0.62), the only such case among all 20
+site/metric fits. Westport's loggers span the narrowest
+elevation range of any site (0.44 m vs. 0.48-1.06 m elsewhere), and
+event duration is inherently more sensitive to local drainage than
+elevation alone; the two together likely push an already-marginal
+relationship below significance.
 
 ### Predicting metrics across each site
 
