@@ -18,6 +18,62 @@ reading it in full.
 
 ## 2026-12-29 — branch five-site-hydrology
 
+### Predicted-metric raster-map figures for report.md
+
+Built `inundation_metrics/07_report_figures.R` and used it to fill in
+the `report.md` figure placeholder that had been left open in
+"Predicting metrics across each site."
+
+- For each of the four retained metrics, the script renders one
+  ggplot/tidyterra panel per site: the predicted-metric raster as a
+  sequential blue fill (the `dataviz` skill's validated default
+  ramp), with a stippled overlay marking cells flagged as
+  extrapolated. Color-scale limits are shared across a metric's five
+  site panels (1st/99th percentile of in-footprint predicted values,
+  `oob = scales::squish`) so magnitudes are comparable site to site.
+- Outputs: a main 6-panel figure (five sites plus a 6th-panel locus
+  map, for Percentile_95_Depth only, now embedded in the report
+  body), four appendix composites (five site panels, no locus map,
+  one per metric, in a new "A2. Predicted-metric raster maps"
+  appendix section), and twenty standalone single-site PNGs under
+  `inundation_metrics/predicted_maps/` (every site x metric
+  combination, including the five already shown elsewhere).
+- The locus map uses the base `maps` package (MA/RI/NH/CT outline,
+  no network fetch) plus site-footprint centroids, colored and
+  shaped to match `05_vegetation_metrics_report.Rmd`'s
+  `site_colors`/`site_shapes`/`site_labels` constants, so its visual
+  language matches the vegetation-classification figures already in
+  the report.
+- Debugged two rendering issues before finalizing. First, the
+  initial render's stipple overlay looked far denser than the true
+  flagged-cell fraction (roughly 24-35% per site, confirmed against
+  the raw flag rasters) because composite panels were much smaller
+  (10x7 in for 6 panels) than the standalone panels (6x5 in) while
+  the stipple dot size stayed fixed — a fixed physical dot size
+  looks proportionally larger in a smaller panel. Fixed by
+  introducing shared `panel_width`/`panel_height` constants and
+  sizing every composite so each panel matches the standalone
+  panel's physical size exactly. Second, the composite PNGs had
+  black margins wherever no subplot was drawn (the empty cell in the
+  appendix's 5-into-6 grid, and the blank space around any
+  oddly-shaped site footprint within its grid cell), because
+  `theme_void()` leaves `plot.background`/`panel.background`
+  transparent and whatever rendered the PNG showed that as black.
+  Fixed by setting both to opaque white in every panel's theme and
+  passing `bg = "white"` to every `ggsave()` call.
+- Extended `.gitignore` with `/inundation_metrics/predicted_maps/`
+  so the new standalone-PNG subfolder follows the same convention
+  already in place for `regression-figure.png` and
+  `supplementary-site-colored.png`: report figures are regenerable
+  build artifacts, not committed to git.
+- Linted `07_report_figures.R` clean (`lintr::lint`) before
+  committing. Committed `07_report_figures.R`, `report.md`, and
+  `.gitignore` together.
+- Next planned work (not started): item 2 from the earlier
+  gap-analysis — a conclusion/discussion section tying the two
+  regressions together, since the report currently ends abruptly
+  after Table A1.
+
 ### Report.md weak-elevation-fit explanation and prose fixes; found a real raster-prediction bug along the way
 
 Finished reviewing and writing the "Regression Against Elevation and
