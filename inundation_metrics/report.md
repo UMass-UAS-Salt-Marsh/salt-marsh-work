@@ -65,10 +65,26 @@ logger).
 
 ## Calculating Metrics
 
-We calculated 6 metrics for all the retained loggers across 5 sites
-using the VulnToolkit R package. They are as follows:
+We calculated 6 metrics for all the retained loggers across 5
+sites. Three were calculated with the VulnToolkit R package and three
+with base R's `quantile()` function. A logger reading of 0.02 m or
+more was treated as inundated, and negative depths (sensor noise) were
+truncated to 0 before any metric was calculated. They are as follows:
 
-\[Insert metric description table here\]
+| Metric | Description | Units | Calculated with |
+|:-------|:-------------|:------|:-----------------|
+| `Proportion_Time_Inundated` | Proportion of time the logger was inundated | unitless (0-1) | `VulnToolkit::fld.dur()` |
+| `Median_Time_Inundated` | Median duration of individual inundation events | hours | `VulnToolkit::dur.events()` |
+| `Median_Inundation_Level` | Median height of the water surface above sea level, among inundated times | m above sea level | `VulnToolkit::fld.depth()` |
+| `Percentile_80_Depth` | 80th percentile of logger depth, across all times (wet or dry) | m, relative to the logger | base R `quantile()` |
+| `Percentile_95_Depth` | 95th percentile of logger depth, across all times (wet or dry) | m, relative to the logger | base R `quantile()` |
+| `Wet_75_Percentile_Depth` | 75th percentile of logger depth, among inundated times only | m, relative to the logger | base R `quantile()` |
+
+*Table. The 6 inundation metrics calculated for every retained
+logger. `Percentile_80_Depth` and `Median_Inundation_Level` were later
+dropped before regression analysis (see "Comparison with Vegetation
+Classification" below); the remaining 4 are used throughout the rest
+of this report.*
 
 ## Regression Against Elevation and Ponding
 
