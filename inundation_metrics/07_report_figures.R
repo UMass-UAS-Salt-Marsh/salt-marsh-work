@@ -83,10 +83,18 @@ load_site_rasters <- function(site, metric) {
         flagged   = terra::rast(flag_path))
 }
 
-# Shared color-scale limits for one metric, across all five sites:
-# 1st/99th percentile of each site's in-footprint predicted values.
-metric_fill_limits <- function(metric) {
-   qs <- lapply(sites, function(site) {
+# Shared color-scale limits for one metric: 1st/99th percentile of
+# each site's in-footprint predicted values, across the sites in
+# `limit_sites` (all five by default). A site can be left out --
+# Median_Time_Inundated excludes Westport, whose model for that
+# metric isn't even statistically significant (Table 1) and whose
+# extrapolated p99 (over 150 hours) would otherwise stretch the
+# shared scale so far that the other four sites' real variation
+# disappears. The excluded site still renders against the resulting
+# (tighter) limits, via `oob = scales::squish` -- its extreme cells
+# just read as the ramp's darkest color rather than their own.
+metric_fill_limits <- function(metric, limit_sites = sites) {
+   qs <- lapply(limit_sites, function(site) {
       r <- load_site_rasters(site, metric)$predicted
       stats::quantile(terra::values(r, na.rm = TRUE), c(0.01, 0.99))
    })
@@ -181,19 +189,22 @@ make_bounded_fill_scale <- function(metric, limits, valid_range,
                         na.value = NA, name = metric_labels[[metric]])
 }
 
-# Builds the fill scale for one metric/panel. Percentile_95_Depth and
-# Proportion_Time_Inundated get the bounded treatment above (when
-# their limits actually extend past the metric's valid range); the
-# other two metrics get a plain sequential ramp across their limits.
+# Builds the fill scale for one metric/panel. Proportion_Time_
+# Inundated gets beige below 0 and dark navy above 1 (its valid
+# range); Percentile_95_Depth, Wet_75_Percentile_Depth, and Median_
+# Time_Inundated are all logically non-negative (a depth during
+# inundation; an event duration), so each gets beige below 0 with no
+# upper flag.
 make_fill_scale <- function(metric, limits) {
-   if (metric == "Percentile_95_Depth") {
-      return(make_bounded_fill_scale(metric, limits, valid_range = c(0, Inf),
-                                     below_color = neg_beige))
-   }
    if (metric == "Proportion_Time_Inundated") {
       return(make_bounded_fill_scale(metric, limits, valid_range = c(0, 1),
                                      below_color = neg_beige,
                                      above_color = overflow_navy))
+   }
+   if (metric %in% c("Percentile_95_Depth", "Wet_75_Percentile_Depth",
+                     "Median_Time_Inundated")) {
+      return(make_bounded_fill_scale(metric, limits, valid_range = c(0, Inf),
+                                     below_color = neg_beige))
    }
    scale_fill_gradientn(colours = seq_blue, limits = limits,
                         oob = scales::squish, na.value = NA,
@@ -285,7 +296,12 @@ dir.create(standalone_dir, recursive = TRUE, showWarnings = FALSE)
 
 for (metric in metrics) {
 
-   limits <- metric_fill_limits(metric)
+   limit_sites <- if (metric == "Median_Time_Inundated") {
+      setdiff(sites, "wes")
+   } else {
+      sites
+   }
+   limits <- metric_fill_limits(metric, limit_sites)
 
    for (site in sites) {
       p <- make_site_panel(site, metric, limits)

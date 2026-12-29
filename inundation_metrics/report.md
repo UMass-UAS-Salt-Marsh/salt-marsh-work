@@ -459,12 +459,26 @@ its weak elevation fit for this metric (see "Discussion" above).
 ![Predicted median duration of inundation events across all five sites](predicted-maps-appendix-Median_Time_Inundated.png)
 
 **Appendix figure A2.2.** Predicted median duration of inundation
-events (hours), all five sites.
+events (hours), all five sites. Negative predicted durations are not
+physically meaningful and are shown as the same flat beige used for
+negative depth elsewhere in this appendix. The color scale's upper
+end is set from Essex Bay, Peggotty Beach, Red River, and Wellfleet
+Bay only; Westport is excluded from that calculation because its
+elevation model for this metric is not statistically significant (p
+= 0.62, Table 1) and its extrapolated predictions reach implausible
+values (up to roughly 150 hours) that would otherwise compress the
+other four sites' real variation into a sliver of the scale.
+Westport's own panel still renders against this tighter scale, so
+most of it reads as the ramp's darkest color \-\- a visual flag that
+its predictions here are not reliable, consistent with the
+Discussion above.
 
 ![Predicted 75th percentile wet depth across all five sites](predicted-maps-appendix-Wet_75_Percentile_Depth.png)
 
 **Appendix figure A2.3.** Predicted 75th percentile wet depth (m),
-all five sites.
+all five sites. As with the other depth metric, negative predicted
+values are not physically meaningful (this metric is only defined
+during inundation) and are shown as the same flat beige.
 
 ![Predicted 95th percentile depth across all five sites](predicted-maps-appendix-Percentile_95_Depth.png)
 
