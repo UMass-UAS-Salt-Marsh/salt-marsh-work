@@ -1,3 +1,8 @@
+---
+output:
+  word_document: default
+  html_document: default
+---
 # Hydrology Modeling for EPA Final Report
 
 Approach

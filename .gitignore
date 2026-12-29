@@ -69,5 +69,11 @@ inundation_metrics/Data/*/Calibrated*
 # Mac OS file
 .DS_Store
 
+# Windows thumbnail cache
+Thumbs.db
+
+# Rendered handoff copies of report.md (regenerable via rmarkdown::render())
+/inundation_metrics/*.docx
+
 # Claude Code local settings (per-user, machine-specific paths)
 .claude/
