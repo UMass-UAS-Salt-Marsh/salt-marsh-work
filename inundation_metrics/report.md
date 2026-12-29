@@ -199,17 +199,17 @@ still to be decided\]
 
 We compared the four retained metrics against the three vegetation
 classes predicted by U-Net modeling: Low marsh, Intermediate marsh,
-and High marsh. Before conducting regression analysis we dropped the
-80th percentile depth metric and the median inundation level metric.
-We dropped the 80th percentile depth metric because many loggers
-were not submerged at least 80% of the time and thus were assigned
-a zero, leveling out real differences among the loggers inundation
-patterns and making this metric not very informative. We also dropped
-the median inundation level metric because it was correlated with the
-75th percentile wet depth metric (R = 0.96) and we dropped the metric
-that was based on absolute elevation which we felt was less relevant
-to vegetation than inundation measured relative to the surface \-
-what vegetation experiences.
+and High marsh. Before conducting regression analysis, we dropped
+the 80th percentile depth metric and the median inundation level
+metric. We dropped the 80th percentile depth metric because many
+loggers were not submerged at least 80% of the time and thus were
+assigned a zero, leveling out real differences among the loggers'
+inundation patterns and making this metric not very informative. We
+also dropped the median inundation level metric because it was
+correlated with the 75th percentile wet depth metric (R = 0.96); of
+the two, we dropped the one based on absolute elevation, which we
+felt was less relevant to vegetation than inundation measured
+relative to the surface \- what vegetation experiences.
 
 With the remaining four metrics we used linear regression across all
 five sites to predict each metric value from the vegetation class,
@@ -220,10 +220,10 @@ significant relationship we tested for significant differences among
 vegetation classes using Tukey-adjusted pairwise comparisons.
 
 For three metrics: proportion of time inundated, 75th percentile wet
-depth, and 95th percentile depth we found significant differences. For
-two of these all three vegetation classes differed significantly
-while for one, proportion of time inundated, the only significant
-difference was between the low and high marsh classes.
+depth, and 95th percentile depth, we found significant differences.
+For two of these, all three vegetation classes differed
+significantly, while for one, proportion of time inundated, the only
+significant difference was between the low and high marsh classes.
 
 \[Table of LM results\]
 
