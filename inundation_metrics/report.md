@@ -88,17 +88,16 @@ of this report.*
 
 ## Regression Against Elevation and Ponding
 
-For each of the 5 sites, we fit a separate linear regression of each
-of 4 inundation metrics (proportion of time inundated, median
+For each of the five sites, we fit a separate linear regression of
+each of four inundation metrics (proportion of time inundated, median
 duration of inundation events, 75th percentile wet depth, and 95th
-percentile depth) against ground elevation. At the 4 sites where it
-had been measured, we also fit a second candidate model adding
-sink-fill depth as a second predictor, to
-test whether it explained inundation patterns beyond elevation alone.
-Sink-fill depth is the depth required to fill any depressions in the
-landscape; we included it as an index of ponding potential which might
-cause depressed areas in the platform to retain water after the tide 
-had receded.
+percentile depth) against ground elevation. At the four sites where
+it had been measured, we also fit a second candidate model adding
+sink-fill depth as a second predictor, to test whether it explained
+inundation patterns beyond elevation alone. Sink-fill depth is the
+depth required to fill any depressions in the landscape; we included
+it as an index of ponding potential which might cause depressed areas
+in the platform to retain water after the tide had receded.
 
 ### Why sink-fill depth was dropped
 
@@ -146,7 +145,7 @@ sink-fill candidates, is reported in the appendix for completeness.
 
 *Table 1. Final, elevation only models, for each site and metric.*
 
-Elevation was a highly significant predictor of all 4 metrics at
+Elevation was a highly significant predictor of all four metrics at
 Essex Bay, Red River, and Wellfleet Bay (adjusted R<sup>2</sup> from
 0.67 to 0.93), and of 95th percentile depth at Peggotty Beach and
 Westport (adjusted R<sup>2</sup> of 0.59 and 0.73, respectively).
@@ -182,9 +181,9 @@ still to be decided\]
 
 ### Comparison with Vegetation Classification
 
-We compared the 4 retained metrics against the 3 vegetation classes
-predicted by U-Net modeling: Low marsh, Intermediate marsh, and
-High marsh. Before conducting regression analysis we dropped the
+We compared the four retained metrics against the three vegetation
+classes predicted by U-Net modeling: Low marsh, Intermediate marsh,
+and High marsh. Before conducting regression analysis we dropped the
 80th percentile depth metric and the median inundation level metric.
 We dropped the 80th percentile depth metric because many loggers
 were not submerged at least 80% of the time and thus were assigned
@@ -273,4 +272,4 @@ favoring the two-predictor fit.
 | Westport | wes | Wet_75_Percentile_Depth | Elevation + fill_height | -282.5 | 0.52 | 0.53 | 0.385 | -0.421 | < 0.001 | -0.656 | 0.238 |
 
 *Table A1. Full per-model coefficients, AIC, and fit statistics for
-both candidate predictor sets, all 5 sites, all 4 metrics.*
+both candidate predictor sets, all five sites, all four metrics.*
