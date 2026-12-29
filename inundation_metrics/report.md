@@ -33,11 +33,14 @@ of 4 inundation metrics (proportion of time inundated, median
 duration of inundation events, 75th percentile wet depth, and 95th
 percentile depth) against ground elevation. At the 4 sites where it
 had been measured, we also fit a second candidate model adding
-sink-fill depth \-\- the correction applied to the ground surface at
-low-lying, poorly-drained locations \-\- as a second predictor, to
+sink-fill depth as a second predictor, to
 test whether it explained inundation patterns beyond elevation alone.
+Sink-fill depth is the depth required to fill any depressions in the
+landscape; we included it as an index of ponding potential which might
+cause depressed areas in the platform to retain water after the tide 
+had receded.
 
-### Why sink-fill depth was not retained
+### Why sink-fill depth was dropped
 
 Across all 20 site-by-metric fits where sink-fill depth was
 available, its coefficient was never a statistically significant
@@ -56,7 +59,7 @@ for every site and metric, including the raster predictions
 described below. The full set of models we fit, including the
 sink-fill candidates, is reported in the appendix for completeness.
 
-### Best-fit models
+### Final models
 
 | Site Name | Site | Response | Adj. R2 | R2 | Elevation p |
 |:----------|:-----|:---------|:--------|:---|:------------|
@@ -81,7 +84,7 @@ sink-fill candidates, is reported in the appendix for completeness.
 | Westport | wes | Proportion_Time_Inundated | 0.22 | 0.24 | < 0.001 |
 | Westport | wes | Wet_75_Percentile_Depth | 0.51 | 0.52 | < 0.001 |
 
-*Table 1. Best (elevation-only) model summary by site and metric.*
+*Table 1. Final, elevation only models, for each site and metric.*
 
 Elevation was a highly significant predictor of all 4 metrics at
 Essex Bay, Red River, and Wellfleet Bay (adjusted R<sup>2</sup> from
@@ -97,19 +100,16 @@ elevation range among loggers? defer until we look at this more\]
 
 ### Predicting metrics across each site
 
-For every site and metric, we used the retained elevation-only model
+For every site and metric, we used the elevation-only model
 to predict that metric across the entire site footprint from a
 bare-earth elevation raster, producing a continuous map of predicted
 inundation for each metric. Because these predictions extrapolate
-beyond the range of elevations actually sampled by loggers wherever a
-raster cell's elevation falls outside that range, we also produced a
-companion flag raster for each prediction marking, cell by cell,
-whether any predictor value there fell outside the range observed at
-that site's loggers.
+beyond the range of elevations sampled by loggers we also produced a
+binary raster marking, cell by cell, whether the prediction was an 
+extrapolation.
 
-This flag is a per-predictor, marginal check \-\- it does not
-guarantee that a non-flagged cell's predicted value is otherwise
-reasonable. For example, at Red River the proportion-of-time-inundated
+This flag doesn't guarantee that the extrapolated prediction is accurate
+or even reasonable, for example the proportion-of-time-inundated
 predictions include values outside the valid \[0, 1\] range, including
 in some cells that were not flagged as extrapolated (about 31% of the
 site's cells were flagged, but out-of-range predictions were not
