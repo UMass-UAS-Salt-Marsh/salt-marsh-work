@@ -18,6 +18,54 @@ reading it in full.
 
 ## 2026-12-29 — branch five-site-hydrology
 
+### report.md Word-rendering verification and handoff
+
+Ethan reported RStudio's "Preview" button made report.md's figures
+look low-resolution, and asked whether an Rmd-side setting needed
+adjusting before handing the report off as Word or a Google Doc.
+Diagnosed that report.md is plain Markdown (no YAML, no knitr
+chunks) and its figures are pre-rendered 300-dpi PNGs referenced via
+plain image links, so no fig.width/dpi chunk setting is involved at
+all -- RStudio's Preview button uses a lightweight on-screen viewer,
+not the real pandoc/Word pipeline, so its appearance is not
+representative of final output quality.
+
+Verified this by test-rendering report.md to .docx via
+`rmarkdown::render(output_format = "word_document()")` in a scratch
+copy, then unzipping the resulting docx and checking
+`word/media/*.png` pixel dimensions directly: all matched the source
+PNGs exactly (5400x3000 for the main figure and all four A2 appendix
+composites), with no downsampling. Pandoc's embedded display width
+(about 5.8 in, per the document.xml drawing extents) works out to
+well over 900 effective ppi -- plenty sharp for print or screen.
+Recommended rendering to Word first (not building directly in Google
+Docs), then uploading the resulting .docx to Google Drive if
+collaborative editing in Google Docs is wanted later, since that
+import is lossless.
+
+Ethan then rendered via RStudio and handed the Word doc off directly.
+Follow-up housekeeping:
+
+- `report.md` gained a YAML front matter block (`output:
+  word_document: default / html_document: default`), added by
+  RStudio during the knit, enabling the Knit button/dropdown for this
+  file going forward. Committed as-is.
+- Two new untracked files appeared from the local render/handoff:
+  `inundation_metrics/Inundation_metric_report.docx` (the rendered
+  handoff copy) and `inundation_metrics/Thumbs.db` (Windows Explorer's
+  thumbnail cache). Added `.gitignore` entries for both
+  (`/inundation_metrics/*.docx` and a general `Thumbs.db` rule) rather
+  than committing them, consistent with the existing convention that
+  regenerable report outputs (PNGs, and now the Word doc) stay out of
+  version control.
+- Committed the YAML addition and `.gitignore` changes together
+  (commit 3a82fd6).
+
+No code or figure changes this round -- purely a rendering-pipeline
+question and repo housekeeping. The report.md content itself (main
+figure, A2 appendix, Discussion section, Limitations) is unchanged
+from the prior entries' commits.
+
 ### Logger-placement limitation added to the Discussion section
 
 User-supplied domain knowledge, added as two new points in `report.md`'s
