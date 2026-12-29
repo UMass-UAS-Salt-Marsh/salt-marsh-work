@@ -33,7 +33,7 @@ to just the subset that reached at least 90% of the elevation of the
 highest observed high tide.  This eliminated lower high tides where
 empirically there seemed to be less consistency among the loggers.
 
-Across this set of high, high tides we then calculated a consensus
+Across this set of highest, high tides we then calculated a consensus
 high tide across all loggers for each date and time.  For each
 logger we calculated the mean difference from the consensus and the
 standard deviation in the difference.  Finally, we considered for
