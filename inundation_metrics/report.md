@@ -179,12 +179,13 @@ to predict that metric across the entire site footprint from a
 bare-earth elevation raster, producing a continuous map of predicted
 inundation for each metric. Because these predictions extrapolate
 beyond the range of elevations sampled by loggers, we also produced a
-binary raster marking, cell by cell, whether the prediction was an 
+binary raster marking, cell by cell, whether the prediction was an
 extrapolation.
 
-This flag doesn't guarantee that the extrapolated prediction is accurate
-or even reasonable, for example at Red River the proportion-of-time-inundated
-predictions include values outside the valid \[0, 1\] range, including
+This flag does not guarantee that the extrapolated prediction is
+accurate or even reasonable. For example, at Red River the
+proportion-of-time-inundated predictions include values outside the
+valid \[0, 1\] range, including
 in some cells that were not flagged as extrapolated (about 31% of the
 site's cells were flagged, but out-of-range predictions were not
 limited to that 31%). Predicted values outside a metric's valid range
