@@ -18,17 +18,20 @@ discrepancies are caused by an error in the recorded logger elevation
 or a miscalibration of the loggers, that can be corrected by adjusting
 the logger elevations.
 
-We first used a subset of the 5 lowest elevation loggers, those that
-are consistently under water, to identify common high tides.  For each
-logger high tide was \[identified how\] and if at least 3 of those
-same 5 loggers agreed on the time of the local maximum we considered
-it a high tide.  For each high tide we used the high tide reading as
-well as 2 readings before and after for a total of 5 different times
-observations over a 40 minute period.  We then filtered all of these
-observations across many high tides to just the subset that reached
-at least 90% of the elevation of the highest observed high tide.
-This eliminated lower high tides where empirically there seemed to
-be less consistency among the loggers.
+We first used a subset of the 5 lowest elevation loggers, those
+that are consistently under water, to identify common high tides.
+For each logger high tide was \[identified how\] and if at least 3
+of those same 5 loggers agreed on the time of the local maximum we
+considered it a high tide.  Candidate high tides less than 8 hours
+apart were treated as duplicate detections of the same tide and
+dropped, and gaps notably longer than the typical 12-hour, 25-minute
+tidal cycle were flagged for review.  For each high tide we used
+the high tide reading as well as 2 readings before and after for
+a total of 5 different times observations over a 40 minute period.
+We then filtered all of these observations across many high tides
+to just the subset that reached at least 90% of the elevation of the
+highest observed high tide.  This eliminated lower high tides where
+empirically there seemed to be less consistency among the loggers.
 
 Across this set of high, high tides we then calculated a consensus
 high tide across all loggers for each date and time.  For each
