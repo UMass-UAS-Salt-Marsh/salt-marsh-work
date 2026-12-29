@@ -160,11 +160,9 @@ feature of their position rather than a logger error, and so were
 excluded from recalibration. Refitting the elevation-only models
 without this cluster substantially improves two of the three weak
 metrics (proportion of time inundated: adjusted R<sup>2</sup> 0.07 to
-0.49; median duration of inundation: 0.12 to 0.26), consistent with
-Peggotty Beach being the only one of the five sites with a documented
-tidal restriction (two digitized road/culvert breach lines). The
-published models above retain all loggers, since this was a
-diagnostic check rather than a model-selection decision.
+0.49; median duration of inundation: 0.12 to 0.26). The published
+models above retain all loggers, since this was a diagnostic check
+rather than a model-selection decision.
 
 At Westport, elevation explained no significant variation in median
 duration of inundation (p = 0.62), the only such case among all 20
