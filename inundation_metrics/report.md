@@ -26,6 +26,100 @@ We calculated 6 metrics for all the retained loggers across 5 sites using the XX
 
 \[Insert metric description table here\]
 
+## Regression Against Elevation and Ponding
+
+For each of the 5 sites, we fit a separate linear regression of each
+of 4 inundation metrics (proportion of time inundated, median
+duration of inundation events, 75th percentile wet depth, and 95th
+percentile depth) against ground elevation. At the 4 sites where it
+had been measured, we also fit a second candidate model adding
+sink-fill depth \-\- the correction applied to the ground surface at
+low-lying, poorly-drained locations \-\- as a second predictor, to
+test whether it explained inundation patterns beyond elevation alone.
+
+### Why sink-fill depth was not retained
+
+Across all 20 site-by-metric fits where sink-fill depth was
+available, its coefficient was never a statistically significant
+predictor (p-values ranged from 0.12 to 0.92). In the few cases where
+adding it nominally improved the Akaike Information Criterion (AIC),
+the improvement was either marginal (e.g. Peggotty Beach's 95th
+percentile depth model, where AIC improved by only 0.55) or an
+artifact of a difference in the data used to fit the two models
+rather than of sink-fill depth explaining additional variation (e.g.
+Essex Bay's 75th percentile wet depth model, where rows with missing
+sink-fill measurements were silently dropped from the two-predictor
+fit, so the comparison was not between models fit to the same data).
+
+On this basis we adopted the elevation-only model as the final model
+for every site and metric, including the raster predictions
+described below. The full set of models we fit, including the
+sink-fill candidates, is reported in the appendix for completeness.
+
+### Best-fit models
+
+| Site Name | Site | Response | Adj. R2 | R2 | Elevation p |
+|:----------|:-----|:---------|:--------|:---|:------------|
+| Essex Bay | ess | Median_Time_Inundated | 0.86 | 0.86 | < 0.001 |
+| Essex Bay | ess | Percentile_95_Depth | 0.81 | 0.82 | < 0.001 |
+| Essex Bay | ess | Proportion_Time_Inundated | 0.93 | 0.93 | < 0.001 |
+| Essex Bay | ess | Wet_75_Percentile_Depth | 0.93 | 0.93 | < 0.001 |
+| Peggotty Beach, Scituate | peg | Median_Time_Inundated | 0.12 | 0.14 | 0.002 |
+| Peggotty Beach, Scituate | peg | Percentile_95_Depth | 0.59 | 0.60 | < 0.001 |
+| Peggotty Beach, Scituate | peg | Proportion_Time_Inundated | 0.07 | 0.09 | 0.015 |
+| Peggotty Beach, Scituate | peg | Wet_75_Percentile_Depth | 0.19 | 0.20 | < 0.001 |
+| Red River | rr | Median_Time_Inundated | 0.79 | 0.80 | < 0.001 |
+| Red River | rr | Percentile_95_Depth | 0.84 | 0.84 | < 0.001 |
+| Red River | rr | Proportion_Time_Inundated | 0.79 | 0.80 | < 0.001 |
+| Red River | rr | Wet_75_Percentile_Depth | 0.93 | 0.93 | < 0.001 |
+| Wellfleet Bay | wel | Median_Time_Inundated | 0.67 | 0.68 | < 0.001 |
+| Wellfleet Bay | wel | Percentile_95_Depth | 0.77 | 0.78 | < 0.001 |
+| Wellfleet Bay | wel | Proportion_Time_Inundated | 0.84 | 0.84 | < 0.001 |
+| Wellfleet Bay | wel | Wet_75_Percentile_Depth | 0.91 | 0.91 | < 0.001 |
+| Westport | wes | Median_Time_Inundated | -0.01 | 0.00 | 0.621 |
+| Westport | wes | Percentile_95_Depth | 0.73 | 0.74 | < 0.001 |
+| Westport | wes | Proportion_Time_Inundated | 0.22 | 0.24 | < 0.001 |
+| Westport | wes | Wet_75_Percentile_Depth | 0.51 | 0.52 | < 0.001 |
+
+*Table 1. Best (elevation-only) model summary by site and metric.*
+
+Elevation was a highly significant predictor of all 4 metrics at
+Essex Bay, Red River, and Wellfleet Bay (adjusted R<sup>2</sup> from
+0.67 to 0.93), and of 95th percentile depth at Peggotty Beach and
+Westport (adjusted R<sup>2</sup> of 0.59 and 0.73, respectively).
+Elevation explained relatively little variation in proportion of time
+inundated and median duration of inundation at Peggotty Beach
+(adjusted R<sup>2</sup> of 0.07 and 0.12) and was not a significant
+predictor of median duration of inundation at Westport at all (p =
+0.62). \[XXX \-\- worth a sentence on why these particular
+site/metric combinations are weak \-\- tidal restriction? narrow
+elevation range among loggers? defer until we look at this more\]
+
+### Predicting metrics across each site
+
+For every site and metric, we used the retained elevation-only model
+to predict that metric across the entire site footprint from a
+bare-earth elevation raster, producing a continuous map of predicted
+inundation for each metric. Because these predictions extrapolate
+beyond the range of elevations actually sampled by loggers wherever a
+raster cell's elevation falls outside that range, we also produced a
+companion flag raster for each prediction marking, cell by cell,
+whether any predictor value there fell outside the range observed at
+that site's loggers.
+
+This flag is a per-predictor, marginal check \-\- it does not
+guarantee that a non-flagged cell's predicted value is otherwise
+reasonable. For example, at Red River the proportion-of-time-inundated
+predictions include values outside the valid \[0, 1\] range, including
+in some cells that were not flagged as extrapolated (about 31% of the
+site's cells were flagged, but out-of-range predictions were not
+limited to that 31%). Predicted values outside a metric's valid range
+should be interpreted with this caveat in mind rather than taken at
+face value.
+
+\[figure: predicted-metric raster map(s) \-\- selection and layout
+still to be decided\]
+
 ### Comparison with Vegetation Classification
 
 We compared the 4 retained metrics against the 3 vegetation classes predicted by U-Net modeling: XXX, XXX, and XXX.   Before conducting regression analysis we dropped XXXX and XXX metric.   We dropped XXX80th percentileXXXX because many loggers were not submerged at least 80% of the time and thus were  assigned a zero, leveling out real differences among the loggers inundation patterns and making this metric not very informative. We also dropped XXX because it was correlated with XXXX  (R XXX) and we dropped the metric that was based on absolute elevation which we felt was less relevant to vegetation than inundation measured relative to the surface \- what vegetation experiences.
@@ -41,3 +135,60 @@ For three metrics:  XXX, XXX, and XXX we found significant differences. For two 
 
 \[supplemental figure\]   
 75 percentile showing sites medians and point colors
+
+## Appendix
+
+### A1. Full elevation / sink-fill model table
+
+Both candidate models (elevation alone, and elevation plus sink-fill
+depth where available) for every site and metric, ordered within
+each site/metric by AIC. See "Why sink-fill depth was not retained"
+above for why the elevation-only model (bolded by row order where it
+is the lower-AIC fit) was adopted everywhere despite AIC occasionally
+favoring the two-predictor fit.
+
+| Site Name | Site | Response | Predictors | AIC | Adj. R2 | R2 | Intercept | Elevation | Elevation p | Fill-height | Fill-height p |
+|:----------|:-----|:---------|:-----------|:----|:--------|:---|:----------|:----------|:------------|:------------|:--------------|
+| Essex Bay | ess | Median_Time_Inundated | Elevation | 2.2 | 0.86 | 0.86 | 7.429 | -4.126 | < 0.001 | | |
+| Essex Bay | ess | Median_Time_Inundated | Elevation + fill_height | 5.0 | 0.83 | 0.85 | 8.038 | -4.585 | < 0.001 | -9.127 | 0.156 |
+| Essex Bay | ess | Percentile_95_Depth | Elevation | -72.7 | 0.81 | 0.82 | 0.985 | -0.653 | < 0.001 | | |
+| Essex Bay | ess | Percentile_95_Depth | Elevation + fill_height | -54.2 | 0.81 | 0.83 | 0.973 | -0.643 | < 0.001 | 1.155 | 0.380 |
+| Essex Bay | ess | Proportion_Time_Inundated | Elevation | -148.8 | 0.93 | 0.93 | 0.415 | -0.257 | < 0.001 | | |
+| Essex Bay | ess | Proportion_Time_Inundated | Elevation + fill_height | -109.6 | 0.92 | 0.93 | 0.404 | -0.249 | < 0.001 | 0.462 | 0.140 |
+| Essex Bay | ess | Wet_75_Percentile_Depth | Elevation + fill_height | -115.5 | 0.99 | 0.99 | 1.190 | -0.756 | < 0.001 | 0.171 | 0.437 |
+| Essex Bay | ess | Wet_75_Percentile_Depth | Elevation | -103.1 | 0.93 | 0.93 | 1.072 | -0.660 | < 0.001 | | |
+| Peggotty Beach, Scituate | peg | Median_Time_Inundated | Elevation | 129.0 | 0.12 | 0.14 | 3.579 | -1.593 | 0.002 | | |
+| Peggotty Beach, Scituate | peg | Median_Time_Inundated | Elevation + fill_height | 129.1 | 0.14 | 0.16 | 3.314 | -1.420 | 0.006 | 15.864 | 0.176 |
+| Peggotty Beach, Scituate | peg | Percentile_95_Depth | Elevation + fill_height | -190.9 | 0.60 | 0.61 | 0.686 | -0.447 | < 0.001 | 1.736 | 0.120 |
+| Peggotty Beach, Scituate | peg | Percentile_95_Depth | Elevation | -190.4 | 0.59 | 0.60 | 0.715 | -0.466 | < 0.001 | | |
+| Peggotty Beach, Scituate | peg | Proportion_Time_Inundated | Elevation | -122.7 | 0.07 | 0.09 | 0.349 | -0.193 | 0.015 | | |
+| Peggotty Beach, Scituate | peg | Proportion_Time_Inundated | Elevation + fill_height | -120.9 | 0.06 | 0.09 | 0.337 | -0.185 | 0.024 | 0.711 | 0.701 |
+| Peggotty Beach, Scituate | peg | Wet_75_Percentile_Depth | Elevation | -154.9 | 0.19 | 0.20 | 0.580 | -0.248 | < 0.001 | | |
+| Peggotty Beach, Scituate | peg | Wet_75_Percentile_Depth | Elevation + fill_height | -153.4 | 0.18 | 0.21 | 0.562 | -0.236 | < 0.001 | 1.052 | 0.471 |
+| Red River | rr | Median_Time_Inundated | Elevation | 41.8 | 0.79 | 0.80 | 6.604 | -7.000 | < 0.001 | | |
+| Red River | rr | Median_Time_Inundated | Elevation + fill_height | 43.5 | 0.78 | 0.80 | 6.574 | -6.904 | < 0.001 | -17.871 | 0.608 |
+| Red River | rr | Percentile_95_Depth | Elevation | -120.5 | 0.84 | 0.84 | 0.451 | -0.642 | < 0.001 | | |
+| Red River | rr | Percentile_95_Depth | Elevation + fill_height | -115.2 | 0.83 | 0.85 | 0.453 | -0.642 | < 0.001 | -2.480 | 0.381 |
+| Red River | rr | Proportion_Time_Inundated | Elevation | -112.5 | 0.79 | 0.80 | 0.458 | -0.625 | < 0.001 | | |
+| Red River | rr | Proportion_Time_Inundated | Elevation + fill_height | -106.9 | 0.78 | 0.80 | 0.456 | -0.615 | < 0.001 | -2.951 | 0.360 |
+| Red River | rr | Wet_75_Percentile_Depth | Elevation | -161.1 | 0.93 | 0.93 | 0.399 | -0.486 | < 0.001 | | |
+| Red River | rr | Wet_75_Percentile_Depth | Elevation + fill_height | -159.1 | 0.92 | 0.93 | 0.399 | -0.485 | < 0.001 | -0.233 | 0.860 |
+| Wellfleet Bay | wel | Median_Time_Inundated | Elevation | 42.0 | 0.67 | 0.68 | 4.859 | -2.379 | < 0.001 | | |
+| Wellfleet Bay | wel | Median_Time_Inundated | Elevation + fill_height | 43.8 | 0.64 | 0.67 | 4.897 | -2.406 | < 0.001 | -1.083 | 0.921 |
+| Wellfleet Bay | wel | Percentile_95_Depth | Elevation | -78.1 | 0.77 | 0.78 | 0.884 | -0.523 | < 0.001 | | |
+| Wellfleet Bay | wel | Percentile_95_Depth | Elevation + fill_height | -77.6 | 0.80 | 0.81 | 0.932 | -0.558 | < 0.001 | -0.682 | 0.694 |
+| Wellfleet Bay | wel | Proportion_Time_Inundated | Elevation | -142.8 | 0.84 | 0.84 | 0.434 | -0.246 | < 0.001 | | |
+| Wellfleet Bay | wel | Proportion_Time_Inundated | Elevation + fill_height | -139.3 | 0.84 | 0.85 | 0.450 | -0.258 | < 0.001 | -0.356 | 0.601 |
+| Wellfleet Bay | wel | Wet_75_Percentile_Depth | Elevation | -120.9 | 0.91 | 0.91 | 0.901 | -0.466 | < 0.001 | | |
+| Wellfleet Bay | wel | Wet_75_Percentile_Depth | Elevation + fill_height | -115.9 | 0.90 | 0.91 | 0.915 | -0.477 | < 0.001 | -0.481 | 0.620 |
+| Westport | wes | Median_Time_Inundated | Elevation | 877.4 | -0.01 | 0.00 | 89.364 | -145.644 | 0.621 | | |
+| Westport | wes | Median_Time_Inundated | Elevation + fill_height | 879.3 | -0.03 | 0.00 | 87.048 | -136.849 | 0.647 | -851.017 | 0.792 |
+| Westport | wes | Percentile_95_Depth | Elevation | -246.8 | 0.73 | 0.74 | 0.590 | -0.895 | < 0.001 | | |
+| Westport | wes | Percentile_95_Depth | Elevation + fill_height | -246.5 | 0.73 | 0.74 | 0.588 | -0.886 | < 0.001 | -0.913 | 0.211 |
+| Westport | wes | Proportion_Time_Inundated | Elevation | -100.0 | 0.22 | 0.24 | 0.609 | -0.891 | < 0.001 | | |
+| Westport | wes | Proportion_Time_Inundated | Elevation + fill_height | -98.3 | 0.21 | 0.24 | 0.606 | -0.879 | < 0.001 | -1.094 | 0.618 |
+| Westport | wes | Wet_75_Percentile_Depth | Elevation | -283.1 | 0.51 | 0.52 | 0.387 | -0.428 | < 0.001 | | |
+| Westport | wes | Wet_75_Percentile_Depth | Elevation + fill_height | -282.5 | 0.52 | 0.53 | 0.385 | -0.421 | < 0.001 | -0.656 | 0.238 |
+
+*Table A1. Full per-model coefficients, AIC, and fit statistics for
+both candidate predictor sets, all 5 sites, all 4 metrics.*

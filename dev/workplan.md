@@ -171,24 +171,43 @@ footprint, plus a companion extrapolation-flag raster.
   filter), new `06` bullet, and two new numbered steps (10-11) in
   "Running this for a new site".
 
-## Phase 4 — write-up in `inundation_metrics/report.md` (not started)
+## Phase 4 — write-up in `inundation_metrics/report.md` (in progress)
 
 `report.md` already exists (committed, rough draft) with placeholder
-bullets. Fill in the "Regression against elevation and ponding"
-section:
-- Narrative description of the two model families and the AIC-based
-  selection within site/response.
-- The per-model table (Phase 1) and/or the best-model summary table
-  (Phase 2) — probably the summary table in the main text, with the
-  full per-model table as a reference/appendix.
-- Description of the raster-prediction step (Phase 3): what's
-  predicted, from which rasters, clipped how, and the extrapolation-
-  flag caveat noted above (out-of-bounds predictions can occur even
-  in non-flagged cells, since the flag only checks each predictor's
-  marginal range).
-- Predicted-metric raster maps will be embedded as figures (resolved
-  — yes, embed them); exact layout/selection of maps to defer and
-  decide when actually drafting the report text.
+bullets. Filling in the "Regression against elevation and ponding"
+section, outline agreed 2026-12-29:
+1. Intro: 20 models (5 sites x 4 responses), two candidate predictor
+   sets each (`Elevation` vs. `Elevation + fill_height`).
+2. Why sink-fill depth was dropped — adapted from the Rmd's "Why
+   Sink-Fill Depth Was Not Retained" section into report voice.
+3. **Resolved — table placement:** best-model summary table
+   (`Best_Model_Summary.csv`, 20 rows) in the main text; full
+   per-model table (`Model_Coefficients.csv`, 40 rows, sink-fill
+   columns included) moved to an appendix.
+4. Raster-prediction methodology (Phase 3): footprint-clipped
+   prediction + companion extrapolation-flag raster, what each
+   checks.
+5. Extrapolation caveat: flag is a per-predictor marginal check, not
+   a guarantee — out-of-`[0, 1]` predictions can occur even in
+   non-flagged cells (`rr`/`Proportion_Time_Inundated` example).
+6. Figures: predicted-metric raster maps will be embedded
+   (resolved — yes). **Still open — which maps:** draft with a
+   placeholder first, then pick the actual layout/selection (one
+   site x 4 metrics vs. one metric x 5 sites vs. a full appendix
+   grid) once there's a draft to look at.
+
+Draft text for items 1-5 written into `report.md` (new "Regression
+Against Elevation and Ponding" section, between "Calculating
+Metrics" and "Comparison with Vegetation Classification"), plus a
+new "## Appendix" section with the full per-model table (A1). Both
+tables use real numbers from `Best_Model_Summary.csv`/
+`Model_Coefficients.csv`, not placeholders. Still open:
+- Item 6 (figure selection), as above.
+- One `[XXX ...]` left in the "Best-fit models" prose: why elevation
+  explains so little at Peggotty Beach (proportion/median-duration)
+  and not at all at Westport (median duration, p = 0.62) — flagged
+  for a follow-up look (tidal restriction? narrow logger elevation
+  range?) rather than answered here.
 - `NEWS.md`: add a bullet once this ships.
 
 ## Carried over from the previous plan (not yet done)
