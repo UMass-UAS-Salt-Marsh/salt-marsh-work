@@ -224,13 +224,54 @@ For two of these, all three vegetation classes differed
 significantly, while for one, proportion of time inundated, the only
 significant difference was between the low and high marsh classes.
 
-\[Table of LM results\]
+| Metric | N | Df | Res. Df | F | p | p (FDR) |
+|:-------|--:|---:|--------:|--:|--:|--------:|
+| Proportion of Time Inundated | 207 | 2 | 200 | 3.78 | 0.025 | 0.033 |
+| Median Duration of Inundation Events (hours) | 205 | 2 | 198 | 0.02 | 0.976 | 0.976 |
+| 75th Percentile Wet Depth (m) | 205 | 2 | 198 | 21.86 | < 0.001 | < 0.001 |
+| 95th Percentile Depth (m) | 207 | 2 | 200 | 29.69 | < 0.001 | < 0.001 |
 
-\[figure\]  
-(Four part figure showing sina plots \- without site colors \- for the retained metrics.)
+*Table 2. `lm(metric ~ veg_class + Site)`: nested F-test for
+veg_class, adjusted for Site; p (FDR) is Benjamini-Hochberg-adjusted
+across the four metrics.*
 
-\[supplemental figure\]  
-75 percentile showing sites medians and point colors
+![Four inundation metrics by vegetation class, pooled across sites](regression-figure.png)
+
+**Figure.** Four inundation metrics by vegetation class (Low,
+Intermediate, High marsh), with loggers pooled across five
+salt-marsh sites (loggers sited in open water or water features are
+excluded). Each panel is a sina plot for one metric \-\- proportion
+of time inundated, median duration of individual inundation events,
+75th-percentile depth during wet periods, and 95th-percentile depth
+(including dry periods) \-\- with a black crossbar marking each class's
+median. Brackets mark vegetation-class pairs with a statistically
+significant difference (`*` p < 0.05, `**` p < 0.01, `***` p < 0.001,
+Tukey-adjusted), drawn only for metrics whose overall vegetation-class
+effect was significant after a false-discovery-rate correction across
+the four metrics; median duration of inundation events showed no
+significant effect and has no brackets. Significance is assessed from
+`lm(metric ~ veg_class + site)`, which treats site as a fixed effect
+to account for systematic among-site differences \-\- because of this
+adjustment, a pairwise difference can be significant even when the
+pooled medians shown here look similar, if the two classes happen to
+be unevenly distributed across sites with different baseline values (as
+for 75th-percentile wet depth's intermediate-vs-high-marsh comparison).
+
+![75th percentile wet depth by vegetation class, colored by site](supplementary-site-colored.png)
+
+**Supplementary figure.** The same 75th-percentile wet-depth data
+as above, with points colored and shaped by site instead of pooled,
+and each site's own median shown as a colored bar (matching that
+site's point color) instead of one pooled black bar, to show why the
+intermediate-vs-high-marsh difference above is significant despite
+similar pooled medians. `wes` (pink), which supplies most of the
+`Intermediate marsh` points, sits at a middling depth for this metric
+at every class; `peg` (orange), which supplies most of the `High marsh`
+points, runs comparatively deep at every class. Within any single site,
+`Intermediate marsh` reads deeper than `High marsh` (most clearly in
+`ess`, `peg`, and `rr`) \-\- but pooling classes that draw unevenly
+from sites with different baseline depths cancels out most of that
+gap in the raw medians.
 
 ## Appendix
 
