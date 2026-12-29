@@ -224,6 +224,20 @@ For two of these, all three vegetation classes differed
 significantly, while for one, proportion of time inundated, the only
 significant difference was between the low and high marsh classes.
 
+In each of the three significant metrics, low marsh loggers
+showed the most inundation and high marsh loggers the least, with
+intermediate marsh in between. The gradient was complete (all three
+pairwise contrasts significant) for both depth metrics: low marsh
+ran roughly 0.05 to 0.15 m deeper than intermediate or high marsh,
+and intermediate marsh roughly 0.05 to 0.06 m deeper than high
+marsh. For proportion of time inundated the same direction held, but
+only the low-versus-high contrast cleared significance after adjustment
+(low marsh loggers were inundated about seven percentage points more
+of the time than high marsh loggers); the low-versus-intermediate
+and intermediate-versus-high gaps were smaller and not statistically
+distinguishable from zero. Median duration of inundation events showed
+no relationship with vegetation class at all.
+
 | Metric | N | Df | Res. Df | F | p | p (FDR) |
 |:-------|--:|---:|--------:|--:|--:|--------:|
 | Proportion of Time Inundated | 207 | 2 | 200 | 3.78 | 0.025 | 0.033 |
